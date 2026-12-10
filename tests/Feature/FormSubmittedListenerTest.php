@@ -353,6 +353,49 @@ it('lets the submission through when signing in cannot reach RiffRaff', function
     Http::assertNotSent(fn (Request $request): bool => str_ends_with($request->url(), '/api/evaluate'));
 });
 
+it('lets the submission through and logs RiffRaff\'s message when the sign in is refused', function (int $status, string $message) {
+    Log::spy();
+    config([
+        'alt-riffraff.api_key' => '',
+        'alt-riffraff.api_email' => 'site@example.test',
+        'alt-riffraff.api_password' => 'secret-password',
+        'alt-riffraff.api_authentication_path' => '/api/login',
+    ]);
+    Http::fake(['https://api.riff-raff.test/api/login' => Http::response(['message' => $message], $status)]);
+
+    expect(submitForm())->toBeTrue()
+        ->and(File::exists(base_path('content/riffraff')))->toBeFalse();
+
+    Http::assertNotSent(fn (Request $request): bool => str_ends_with($request->url(), '/api/evaluate'));
+    Log::shouldHaveReceived('warning')
+        ->with('RiffRaff refused to sign in, so a form submission was let through unchecked', Mockery::on(
+            fn (array $context): bool => $context === ['status' => $status, 'message' => $message],
+        ))
+        ->once();
+})->with([
+    'invalid credentials' => [401, 'Invalid credentials'],
+    'api access disabled' => [403, 'API access is disabled for this user'],
+    'two factor' => [403, 'Use device approval or an API key for accounts with two-factor authentication.'],
+    'route retired' => [410, 'Signing in with an email and password has been retired.'],
+]);
+
+it('does not log the password when the sign in is refused', function () {
+    Log::spy();
+    config([
+        'alt-riffraff.api_key' => '',
+        'alt-riffraff.api_email' => 'site@example.test',
+        'alt-riffraff.api_password' => 'secret-password',
+        'alt-riffraff.api_authentication_path' => '/api/login',
+    ]);
+    Http::fake(['https://api.riff-raff.test/api/login' => Http::response(['message' => 'Invalid credentials'], 401)]);
+
+    submitForm();
+
+    Log::shouldNotHaveReceived('warning', [Mockery::any(), Mockery::on(
+        fn (array $context): bool => str_contains(json_encode($context) ?: '', 'secret-password'),
+    )]);
+});
+
 it('gives up on RiffRaff after the timeout rather than holding the submission', function () {
     $timeouts = [];
     Http::fake(function (Request $request, array $options) use (&$timeouts) {

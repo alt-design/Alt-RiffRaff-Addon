@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AltDesign\RiffRaff\Http\Controllers;
 
 use AltDesign\RiffRaff\Support\RiffRaff;
+use AltDesign\RiffRaff\Support\SignInRefused;
 use AltDesign\RiffRaff\Support\TemplateGuard;
 use Carbon\Carbon;
 use Illuminate\Http\Client\ConnectionException;
@@ -24,6 +25,8 @@ use Statamic\Forms\Submission;
 class AltSpamController
 {
     private const STORAGE_PATH = 'content/riffraff';
+
+    private ?string $signInRefusal = null;
 
     public function index(Request $request): View
     {
@@ -45,6 +48,8 @@ class AltSpamController
             ? $filtered->sortByDesc(fn (array $item): int => $item['score_view']['diff'])
             : $filtered->sortByDesc('flagged_at_timestamp');
 
+        $usage = $this->fetchUsage();
+
         return view('alt-riffraff::index', [
             'submissions' => $sorted->values(),
             'totalCount' => $submissions->count(),
@@ -52,7 +57,9 @@ class AltSpamController
             'search' => $search,
             'formFilter' => $formFilter,
             'sort' => $sort,
-            'usageView' => $this->buildUsageView($this->fetchUsage()),
+            'usageView' => $this->buildUsageView($usage),
+            'passwordSignInWarning' => RiffRaff::passwordSignInWarning(),
+            'signInRefusal' => $this->signInRefusal,
         ]);
     }
 
@@ -368,6 +375,10 @@ class AltSpamController
         try {
             $token = RiffRaff::token();
         } catch (ConnectionException) {
+            return null;
+        } catch (SignInRefused $refusal) {
+            $this->signInRefusal = TemplateGuard::breakMustaches($refusal->getMessage());
+
             return null;
         }
 

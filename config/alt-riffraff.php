@@ -10,6 +10,7 @@ return [
     'api_device_code_path' => '/api/device/code',
     'api_device_token_path' => '/api/device/token',
     'api_key' => env('ALT_RIFFRAFF_API_KEY', ''),
+    // Deprecated: run `php please riffraff:connect "Site name"` instead, then remove both.
     'api_email' => env('ALT_RIFFRAFF_EMAIL', ''),
     'api_password' => env('ALT_RIFFRAFF_PASSWORD', ''),
     'excluded_content_fields' => [

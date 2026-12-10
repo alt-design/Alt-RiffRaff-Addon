@@ -71,6 +71,18 @@
             </div>
         @endif
 
+        @if ($passwordSignInWarning)
+            <div class="rr:bg-amber-50 rr:border rr:border-amber-200 rr:text-amber-900 rr:text-sm rr:rounded-md rr:px-4 rr:py-3 rr:mt-5">
+                {{ $passwordSignInWarning }}
+            </div>
+        @endif
+
+        @if ($signInRefusal)
+            <div class="rr:bg-red-50 rr:border rr:border-red-200 rr:text-red-800 rr:text-sm rr:rounded-md rr:px-4 rr:py-3 rr:mt-5">
+                RiffRaff refused to sign this site in, so form submissions are being let through unchecked. RiffRaff said: {{ $signInRefusal }}
+            </div>
+        @endif
+
         @if (session('success'))
             <div class="rr:bg-green-50 rr:border rr:border-green-200 rr:text-green-800 rr:text-sm rr:rounded-md rr:px-4 rr:py-3 rr:mt-5">
                 {{ session('success') }}

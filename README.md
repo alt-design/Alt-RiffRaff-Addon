@@ -51,6 +51,8 @@ Alternatively, create a key under [Settings → API tokens](https://riff-raff.de
 ALT_RIFFRAFF_API_KEY=
 ```
 
+`ALT_RIFFRAFF_EMAIL` and `ALT_RIFFRAFF_PASSWORD` are deprecated. A site still set up with them shows a warning in the control panel and in `php please riffraff:status`. Run `php please riffraff:connect` to move it over, then remove both variables.
+
 ## Basic usage
 
 1. The addon checks every form submission for spam. There is nothing to add to your templates.

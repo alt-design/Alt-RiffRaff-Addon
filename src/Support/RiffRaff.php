@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace AltDesign\RiffRaff\Support;
 
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use Statamic\Facades\Addon;
 
 class RiffRaff
 {
+    private const MAX_MESSAGE_LENGTH = 300;
+
     /**
      * Long enough for a slow answer, short enough that a visitor submitting
      * a form is not left waiting when RiffRaff is unreachable.
@@ -38,10 +43,13 @@ class RiffRaff
             return true;
         }
 
-        return (string) config('alt-riffraff.api_email', '') !== ''
-            && (string) config('alt-riffraff.api_password', '') !== '';
+        return self::usesPasswordSignIn();
     }
 
+    /**
+     * @throws ConnectionException When RiffRaff cannot be reached to sign in.
+     * @throws SignInRefused When RiffRaff refuses the email and password.
+     */
     public static function token(): ?string
     {
         if ($apiKey = self::apiKey()) {
@@ -49,6 +57,30 @@ class RiffRaff
         }
 
         return self::tokenFromLogin();
+    }
+
+    /**
+     * Whether an email and password are configured, which the addon signs in
+     * with on every form submission when no API key is set.
+     */
+    public static function usesPasswordSignIn(): bool
+    {
+        return (string) config('alt-riffraff.api_email', '') !== ''
+            && (string) config('alt-riffraff.api_password', '') !== '';
+    }
+
+    /**
+     * The deprecation notice to show while an email and password are
+     * configured, or null when they are not.
+     */
+    public static function passwordSignInWarning(): ?string
+    {
+        if (! self::usesPasswordSignIn()) {
+            return null;
+        }
+
+        return 'Signing in with ALT_RIFFRAFF_EMAIL and ALT_RIFFRAFF_PASSWORD is deprecated and RiffRaff is retiring it. '
+            . 'Run php please riffraff:connect "Site name" to connect this site with an approved code instead, then remove both variables.';
     }
 
     /**
@@ -98,9 +130,20 @@ class RiffRaff
         ]);
 
         if ($response->failed()) {
-            return null;
+            throw new SignInRefused($response->status(), self::refusalMessage($response));
         }
 
         return $response->json('data');
+    }
+
+    private static function refusalMessage(Response $response): string
+    {
+        $message = $response->json('message');
+
+        if (is_string($message) && trim($message) !== '') {
+            return Str::limit(trim($message), self::MAX_MESSAGE_LENGTH);
+        }
+
+        return 'RiffRaff answered with HTTP status ' . $response->status() . '.';
     }
 }

@@ -6,6 +6,7 @@ namespace AltDesign\RiffRaff\Listeners;
 
 use AltDesign\RiffRaff\Support\FormTiming;
 use AltDesign\RiffRaff\Support\RiffRaff;
+use AltDesign\RiffRaff\Support\SignInRefused;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Arr;
@@ -111,6 +112,13 @@ class FormSubmittedListener
             $token = RiffRaff::token();
         } catch (ConnectionException $exception) {
             $this->reportUnreachable($exception);
+
+            return null;
+        } catch (SignInRefused $refusal) {
+            Log::warning('RiffRaff refused to sign in, so a form submission was let through unchecked', [
+                'status' => $refusal->status,
+                'message' => $refusal->getMessage(),
+            ]);
 
             return null;
         }

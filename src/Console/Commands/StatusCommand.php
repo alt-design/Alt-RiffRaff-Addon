@@ -6,6 +6,7 @@ namespace AltDesign\RiffRaff\Console\Commands;
 
 use AltDesign\RiffRaff\Connect\KeyStorage;
 use AltDesign\RiffRaff\Support\RiffRaff;
+use AltDesign\RiffRaff\Support\SignInRefused;
 use Illuminate\Console\Command;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
@@ -49,6 +50,10 @@ class StatusCommand extends Command
             $this->components->warn('A key is also saved in the addon settings. It is not used while ALT_RIFFRAFF_API_KEY is set.');
         }
 
+        if ($warning = RiffRaff::passwordSignInWarning()) {
+            $this->components->warn($warning);
+        }
+
         try {
             $token = RiffRaff::token();
 
@@ -63,6 +68,10 @@ class StatusCommand extends Command
                 ->timeout(self::TIMEOUT_SECONDS)
                 ->withToken($token)
                 ->get(RiffRaff::url('api_usage_path', '/api/usage'));
+        } catch (SignInRefused $refusal) {
+            $this->components->error('Signing in to RiffRaff failed: ' . $this->escape($refusal->getMessage()));
+
+            return self::FAILURE;
         } catch (ConnectionException) {
             $this->components->error('Could not reach RiffRaff at ' . rtrim((string) config('alt-riffraff.api_base_url'), '/') . '.');
 

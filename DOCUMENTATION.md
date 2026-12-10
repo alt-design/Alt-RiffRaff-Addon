@@ -37,8 +37,8 @@ Configuration lives in `config/alt-riffraff.php` and is driven by the following 
 | Variable | Required | Description |
 | --- | --- | --- |
 | `ALT_RIFFRAFF_API_KEY` | Recommended | Your RiffRaff API key. This is the preferred way to authenticate and, if set, takes priority over `ALT_RIFFRAFF_EMAIL` / `ALT_RIFFRAFF_PASSWORD`. |
-| `ALT_RIFFRAFF_EMAIL` | Only if not using an API key | The email address of your RiffRaff account. Used to log in and obtain a token on each request when no API key is set. |
-| `ALT_RIFFRAFF_PASSWORD` | Only if not using an API key | The password for the RiffRaff account above. |
+| `ALT_RIFFRAFF_EMAIL` | Deprecated | The email address of your RiffRaff account. Used to log in and obtain a token on each request when no API key is set. Connect with [`riffraff:connect`](#connecting-a-site) instead. |
+| `ALT_RIFFRAFF_PASSWORD` | Deprecated | The password for the RiffRaff account above. Connect with [`riffraff:connect`](#connecting-a-site) instead. |
 | `ALT_RIFFRAFF_BASE_URL` | No | Overrides the RiffRaff API base URL. Defaults to `https://api.riff-raff.dev`. Only needed for self-hosted or non-standard installations. |
 | `ALT_RIFFRAFF_DUPLICATE_WINDOW` | No | How many seconds an identical submission to the same form is treated as a duplicate and dropped. Defaults to `60`. Set it to `0` to turn duplicate checking off. See [Duplicate submissions](#duplicate-submissions). |
 
@@ -48,9 +48,13 @@ An API key is the preferred method of authentication. The addon looks for one in
 
 1. `ALT_RIFFRAFF_API_KEY` in the environment. When it is set, it always wins.
 2. The key saved in the addon settings, by `php please riffraff:connect` (see [Connecting a site](#connecting-a-site)) or in the control panel under the addon's settings. This needs Statamic 6.
-3. `ALT_RIFFRAFF_EMAIL` and `ALT_RIFFRAFF_PASSWORD`: the addon logs in against the RiffRaff API on each request to obtain a token. This is kept for sites configured before API key support was added; new installs should use an API key.
+3. `ALT_RIFFRAFF_EMAIL` and `ALT_RIFFRAFF_PASSWORD` (deprecated): the addon logs in against the RiffRaff API on each form submission to obtain a token. This is kept for sites configured before API key support was added, and RiffRaff is retiring it. Run `php please riffraff:connect "Site name"` to connect the site with an approved code, then remove both variables.
+
+While an email and password are configured, the held submissions page in the control panel and `php please riffraff:status` show a warning that points to `riffraff:connect`.
 
 If none of these is configured, spam checking is skipped and all submissions are allowed through as normal.
+
+If RiffRaff refuses the email and password, the submission is let through unchecked. `php please riffraff:status` and the held submissions page show the reason RiffRaff gave, such as invalid credentials, API access being disabled for the account, or an account that needs device approval or a key. Each refused submission also logs a warning, `RiffRaff refused to sign in, so a form submission was let through unchecked`, with the status and RiffRaff's message but not the password.
 
 If RiffRaff answers with an error, cannot be reached, or does not answer within 10 seconds, the submission is let through unchecked rather than lost. A connection failure or timeout is logged as a warning, `RiffRaff could not be reached, so a form submission was let through unchecked`, without the submission's content.
 
@@ -111,7 +115,7 @@ The git and zero downtime checks only apply when addon settings are stored as fi
 php please riffraff:status
 ```
 
-This reports where the key comes from (the environment, the addon settings, or the email and password login), whether RiffRaff accepts it, and the site, plan and usage it belongs to. It warns when a saved key is being ignored because `ALT_RIFFRAFF_API_KEY` is set. It never prints the key, and exits with an error when the site is not connected or the key does not work.
+This reports where the key comes from (the environment, the addon settings, or the email and password login), whether RiffRaff accepts it, and the site, plan and usage it belongs to. It warns when a saved key is being ignored because `ALT_RIFFRAFF_API_KEY` is set, and when the deprecated email and password are configured. When RiffRaff refuses the sign in, it shows RiffRaff's own reason. It never prints the key, and exits with an error when the site is not connected or the key does not work.
 
 ### Excluding fields from the content sent to RiffRaff
 
@@ -220,7 +224,7 @@ A held submission can be deleted individually from its listing, or all held subm
 The addon only sends data to the RiffRaff API (`ALT_RIFFRAFF_BASE_URL`, `https://api.riff-raff.dev` by default) over HTTPS, and only in these cases:
 
 - **On every form submission** (unless spam checking is skipped due to missing credentials): the concatenated content of all submitted fields except those in `excluded_content_fields` and the form's honeypot field, plus, if they can be identified from the submission, the sender's email address and a subject line, and when the form carried a valid signed timestamp, the number of seconds between the form loading and being submitted.
-- **When authenticating with email and password** (only if no API key is configured): the configured `ALT_RIFFRAFF_EMAIL` and `ALT_RIFFRAFF_PASSWORD` are sent to the RiffRaff login endpoint to obtain a token.
+- **When authenticating with email and password** (deprecated, and only if no API key is configured): the configured `ALT_RIFFRAFF_EMAIL` and `ALT_RIFFRAFF_PASSWORD` are sent to the RiffRaff login endpoint to obtain a token.
 - **When viewing the RiffRaff control panel page**: a request is made to RiffRaff's usage endpoint to display how much of your plan's quota has been used. No site or submission data is sent with this request. If RiffRaff cannot be reached, the page still loads and the usage panel is left out.
 - **When running `riffraff:connect`**: the site name you give it, then a code RiffRaff issued, every few seconds until the request is approved, denied or expires.
 - **When running `riffraff:status`**: the same usage request as the control panel page.
