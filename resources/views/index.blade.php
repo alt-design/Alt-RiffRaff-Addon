@@ -1,9 +1,12 @@
 @extends('statamic::layout')
 
 @section('content')
+    @php
+        $columnLabel = 'rr:md:hidden rr:block rr:text-xs rr:font-medium rr:uppercase rr:tracking-wider rr:text-gray-500 rr:mb-0.5';
+    @endphp
     <div class="rr:pt-6 rr:pb-12">
-        <div class="rr:flex rr:items-start rr:justify-between rr:gap-4 rr:mb-1">
-            <div>
+        <div class="rr:flex rr:flex-wrap rr:items-start rr:justify-between rr:gap-4 rr:mb-1">
+            <div class="rr:min-w-0 rr:flex-1">
                 <h1 class="rr:text-xl rr:font-semibold rr:text-gray-900">Held spam submissions</h1>
                 <p class="rr:text-sm rr:text-gray-600 rr:mt-1">
                     Riff-Raff flagged these form submissions before they reached your entries. Check each one and
@@ -16,7 +19,7 @@
                     <summary class="rr:list-none rr:cursor-pointer rr:inline-flex rr:items-center rr:px-3 rr:py-1.5 rr:text-sm rr:font-medium rr:rounded-md rr:border rr:border-gray-300 rr:text-gray-600 rr:bg-white rr:hover:bg-gray-50">
                         Delete all&hellip;
                     </summary>
-                    <div class="rr:absolute rr:right-0 rr:z-10 rr:mt-2 rr:w-72 rr:bg-white rr:border rr:border-gray-200 rr:rounded-md rr:shadow-lg rr:p-4">
+                    <div class="rr:absolute rr:left-0 rr:md:left-auto rr:md:right-0 rr:z-10 rr:mt-2 rr:w-72 rr:max-w-[calc(100vw-2rem)] rr:bg-white rr:border rr:border-gray-200 rr:rounded-md rr:shadow-lg rr:p-4">
                         <p class="rr:text-sm rr:text-gray-700 rr:mb-3">
                             This permanently deletes all {{ $totalCount }} held submission{{ $totalCount === 1 ? '' : 's' }},
                             including any that may have been genuine enquiries.
@@ -104,11 +107,11 @@
         @if ($totalCount > 0)
             <form method="GET" action="{{ cp_route('riffraff.index') }}"
                   class="rr:flex rr:flex-wrap rr:items-end rr:gap-3 rr:mt-6">
-                <div>
+                <div class="rr:w-full rr:sm:w-auto">
                     <label for="riffraff-search" class="rr:block rr:text-xs rr:font-medium rr:text-gray-600 rr:mb-1">Search</label>
                     <input type="search" id="riffraff-search" name="q" value="{{ $search }}"
                            placeholder="Search submission content"
-                           class="rr:w-64 rr:rounded-md rr:border rr:border-gray-300 rr:text-sm rr:px-3 rr:py-1.5">
+                           class="rr:w-full rr:sm:w-64 rr:rounded-md rr:border rr:border-gray-300 rr:text-sm rr:px-3 rr:py-1.5">
                 </div>
 
                 <div>
@@ -136,7 +139,7 @@
                     </a>
                 @endif
 
-                <div class="rr:ml-auto rr:flex rr:items-center rr:gap-3 rr:text-sm rr:pb-1.5">
+                <div class="rr:w-full rr:sm:w-auto rr:sm:ml-auto rr:flex rr:flex-wrap rr:items-center rr:gap-x-3 rr:gap-y-1 rr:text-sm rr:pb-1.5">
                     <span class="rr:text-gray-500">Sort by</span>
                     <a href="{{ cp_route('riffraff.index', array_filter(['q' => $search, 'form' => $formFilter, 'sort' => 'recent'])) }}"
                        class="{{ $sort === 'recent' ? 'rr:font-semibold rr:text-gray-900' : 'rr:text-blue-600 rr:hover:text-blue-700' }}">
@@ -152,8 +155,8 @@
         @endif
 
         <div class="rr:bg-white rr:border rr:border-gray-200 rr:rounded-md rr:shadow-sm rr:overflow-hidden rr:mt-4">
-            <table class="rr:w-full rr:text-sm rr:border-collapse">
-                <thead class="rr:bg-gray-50 rr:border-b rr:border-gray-200">
+            <table class="rr:block rr:md:table rr:w-full rr:text-sm rr:border-collapse">
+                <thead class="rr:hidden rr:md:table-header-group rr:bg-gray-50 rr:border-b rr:border-gray-200">
                     <tr>
                         <th class="rr:text-left rr:px-4 rr:py-2 rr:font-medium rr:text-gray-600 rr:uppercase rr:text-xs rr:tracking-wider">Score</th>
                         <th class="rr:text-left rr:px-4 rr:py-2 rr:font-medium rr:text-gray-600 rr:uppercase rr:text-xs rr:tracking-wider">Why it was flagged</th>
@@ -163,16 +166,18 @@
                         <th class="rr:px-4 rr:py-2"></th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody class="rr:block rr:md:table-row-group">
                     @forelse ($submissions as $item)
-                        <tr class="rr:border-b rr:border-gray-200 rr:last:border-b-0 rr:align-top">
-                            <td class="rr:px-4 rr:py-3 rr:whitespace-nowrap">
+                        <tr class="rr:block rr:md:table-row rr:p-4 rr:md:p-0 rr:border-b rr:border-gray-200 rr:last:border-b-0 rr:align-top">
+                            <td class="rr:block rr:md:table-cell rr:px-0 rr:py-1.5 rr:md:px-4 rr:md:py-3 rr:md:whitespace-nowrap">
+                                <span class="{{ $columnLabel }}">Score</span>
                                 <span class="rr:inline-flex rr:items-center rr:px-2 rr:py-0.5 rr:rounded rr:text-xs rr:font-semibold {{ $item['score_view']['is_over'] ? 'rr:bg-red-100 rr:text-red-700' : 'rr:bg-amber-100 rr:text-amber-700' }}">
                                     {{ $item['score_view']['score'] }} / {{ $item['score_view']['threshold'] }}
                                 </span>
                                 <p class="rr:text-xs rr:text-gray-500 rr:mt-1">{{ $item['score_view']['margin_label'] }}</p>
                             </td>
-                            <td class="rr:px-4 rr:py-3 rr:text-gray-800 rr:max-w-xs">
+                            <td class="rr:block rr:md:table-cell rr:px-0 rr:py-1.5 rr:md:px-4 rr:md:py-3 rr:text-gray-800 rr:md:max-w-xs rr:break-words">
+                                <span class="{{ $columnLabel }}">Why it was flagged</span>
                                 @if (count($item['reasons']))
                                     <p>{{ $item['reasons'][0] }}</p>
                                     @if (count($item['reasons']) > 1)
@@ -184,19 +189,22 @@
                                     <span class="rr:text-gray-500">No reasons recorded</span>
                                 @endif
                             </td>
-                            <td class="rr:px-4 rr:py-3 rr:text-gray-700 rr:max-w-xs">
+                            <td class="rr:block rr:md:table-cell rr:px-0 rr:py-1.5 rr:md:px-4 rr:md:py-3 rr:text-gray-700 rr:md:max-w-xs rr:break-words">
+                                <span class="{{ $columnLabel }}">Submission</span>
                                 {{ $item['preview'] !== '' ? $item['preview'] : 'No preview available' }}
                             </td>
-                            <td class="rr:px-4 rr:py-3">
+                            <td class="rr:block rr:md:table-cell rr:px-0 rr:py-1.5 rr:md:px-4 rr:md:py-3 rr:break-words">
+                                <span class="{{ $columnLabel }}">Form</span>
                                 <a class="rr:text-blue-600 rr:underline rr:hover:text-blue-700" href="{{ cp_route('forms.show', $item['form_slug']) }}">
                                     {{ $item['form_slug'] }}
                                 </a>
                             </td>
-                            <td class="rr:px-4 rr:py-3 rr:text-gray-600 rr:whitespace-nowrap" title="{{ $item['flagged_at_formatted'] }}">
+                            <td class="rr:block rr:md:table-cell rr:px-0 rr:py-1.5 rr:md:px-4 rr:md:py-3 rr:text-gray-600 rr:md:whitespace-nowrap" title="{{ $item['flagged_at_formatted'] }}">
+                                <span class="{{ $columnLabel }}">Flagged</span>
                                 {{ $item['flagged_at_human'] }}
                             </td>
-                            <td class="rr:px-4 rr:py-3">
-                                <div class="rr:flex rr:items-center rr:gap-2 rr:justify-end">
+                            <td class="rr:block rr:md:table-cell rr:px-0 rr:pt-3 rr:pb-0 rr:md:px-4 rr:md:py-3">
+                                <div class="rr:flex rr:flex-wrap rr:items-center rr:gap-2 rr:md:justify-end">
                                     <a href="{{ cp_route('riffraff.show', ['id' => $item['id']]) }}"
                                        class="rr:inline-flex rr:items-center rr:px-3 rr:py-1.5 rr:text-sm rr:font-medium rr:rounded-md rr:border rr:border-gray-300 rr:text-gray-700 rr:bg-white rr:hover:bg-gray-50">
                                         Review
@@ -212,8 +220,8 @@
                             </td>
                         </tr>
                     @empty
-                        <tr>
-                            <td colspan="6" class="rr:px-4 rr:py-10 rr:text-center">
+                        <tr class="rr:block rr:md:table-row">
+                            <td colspan="6" class="rr:block rr:md:table-cell rr:px-4 rr:py-10 rr:text-center">
                                 @if ($totalCount === 0)
                                     <p class="rr:text-sm rr:font-medium rr:text-gray-700">Nothing held for review</p>
                                     <p class="rr:text-xs rr:text-gray-500 rr:mt-1">Every form submission is currently reaching your entries as normal.</p>
