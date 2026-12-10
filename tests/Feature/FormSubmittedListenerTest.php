@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AltDesign\RiffRaff\Listeners\FormSubmittedListener;
+use AltDesign\RiffRaff\Support\EvaluationRecord;
 use AltDesign\RiffRaff\Support\RiffRaff;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
@@ -14,8 +15,10 @@ use Statamic\Contracts\Forms\Form as FormContract;
 use Statamic\Contracts\Forms\Submission as SubmissionContract;
 use Statamic\Events\FormSubmitted;
 use Statamic\Facades\Addon;
+use Statamic\Facades\Form as RealForm;
 use Statamic\Facades\YAML;
 use Statamic\Fields\Blueprint;
+use Statamic\Forms\Submission;
 
 beforeEach(function () {
     config([
@@ -586,6 +589,33 @@ it('keeps the evaluation id with a submission that is let through', function () 
 
     expect((new FormSubmittedListener)->handle($event))->toBeTrue();
 });
+
+it('keeps the evaluation id through a real save and reload, out of the visible data', function () {
+    fakeEvaluateResponse(['evaluation_id' => 4823]);
+
+    $form = RealForm::make('listener_persist')->title('Listener persist');
+    $form->save();
+
+    try {
+        $submission = $form->makeSubmission();
+        $submission->data(['message' => 'A genuine enquiry']);
+
+        expect((new FormSubmittedListener)->handle(new FormSubmitted($submission)))->toBeTrue();
+
+        $submission->save();
+        $reloaded = $form->submission($submission->id());
+
+        expect(EvaluationRecord::recall($reloaded))->toBe(4823)
+            ->and($reloaded->data()->has('_riffraff_evaluation_id'))->toBeFalse()
+            ->and($reloaded->data()->get('message'))->toBe('A genuine enquiry');
+    } finally {
+        foreach ($form->submissions() as $saved) {
+            $saved->delete();
+        }
+
+        $form->delete();
+    }
+})->skip(! method_exists(Submission::class, 'isInternalKey'), 'This Statamic release does not keep underscore keys apart.');
 
 it('keeps nothing with a submission that is let through when the API sends no id', function (array $reply) {
     fakeEvaluateResponse($reply);

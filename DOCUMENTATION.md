@@ -139,7 +139,7 @@ RiffRaff can use the IP address of whoever submitted the form to help spot spam.
 
 **An IP address is personal data.** Before you turn this on, make sure the site's privacy notice says that the IP address of anyone who submits a form is sent to RiffRaff to help detect spam.
 
-The address is the one Laravel reports for the request, `$request->ip()`. Behind a load balancer or a proxy such as Cloudflare, that is the visitor's address only when the site's trusted proxies are set up (`bootstrap/app.php`, `trustProxies`); otherwise it is the proxy's. RiffRaff ignores private addresses, Cloudflare's own addresses and the address of the calling server. When no address can be found, nothing is sent. The address goes in the body of the request to RiffRaff, never in the URL or a header, and a RiffRaff API that does not support it ignores it.
+The address is the one Laravel reports for the request, `$request->ip()`. Behind a load balancer or a proxy such as Cloudflare, that is the visitor's address only when the site's trusted proxies are set up (`bootstrap/app.php`, `trustProxies`); otherwise it is the proxy's. RiffRaff ignores private addresses, Cloudflare's own addresses and the address of the calling server. Before you turn this on, check that `request()->ip()` shows the visitor and not the proxy: submit a form while logging `request()->ip()`, or look at the address Statamic records. When no address can be found, nothing is sent. The address goes in the body of the request to RiffRaff, never in the URL or a header, and a RiffRaff API that does not support it ignores it.
 
 ## Submission timing
 
@@ -232,7 +232,7 @@ A submission held before RiffRaff began returning an evaluation id is reported b
 
 When RiffRaff lets a spam submission through, open the form's submissions list in the control panel, select it and run **Report to RiffRaff as spam**. It needs the **View RiffRaff** permission. The same wording is shown afterwards, and more than one submission can be selected, up to RiffRaff's limit of 30 reports a minute.
 
-For each submission the addon keeps the evaluation id RiffRaff returned when it scored it, so RiffRaff can link the report to that check. The id is stored with the submission under a key starting with an underscore, which Statamic keeps apart from the form's fields, so it is not shown in the control panel and does not appear in form emails. On a release of Statamic that does not keep such keys apart, the id is not stored, and the report goes by the submission's text alone, as it does for a submission that arrived before this feature.
+For each submission the addon keeps the evaluation id RiffRaff returned when it scored it, so RiffRaff can link the report to that check. The id is stored with the submission under a key starting with an underscore, which Statamic keeps apart from the form's fields, so it is not shown in the control panel and does not appear in form emails. Statamic began keeping such keys apart in 6.44.0. On an earlier release, including every 5.x release up to 5.74, the id is not stored, so that it never shows in the control panel or in emails, and the report goes by the submission's text alone, as it does for a submission that arrived before this feature. A site using the Statamic Eloquent driver stores the id in the submission's data column alongside its fields, and whether it is kept apart on reload depends on the Statamic release.
 
 Reporting does not delete the submission or mark it as spam in Statamic. Do that separately if you want to.
 
