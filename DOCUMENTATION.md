@@ -201,7 +201,7 @@ A site has a `contact` form with `name`, `email` and `message` fields, rendered 
 {{ /form:contact }}
 ```
 
-No template changes are needed. A visitor posts a message containing spam phrases and links. RiffRaff scores it over the threshold, so the addon stops it being saved as a form submission, no notification email is sent, and the visitor still sees the normal success message. The submission appears under **Alt Tools → Spam → RiffRaff** with its score and the reasons, for example `Spam phrases detected`. If it was a genuine enquiry, **Release** saves it as an ordinary form submission.
+No template changes are needed. A visitor posts a message containing spam phrases and links. RiffRaff scores it over the threshold, so the addon stops it being saved as a form submission, no notification email is sent, and the visitor still sees the normal success message. The submission appears under **Alt Tools → Spam → RiffRaff** with its score and the reasons, for example `Spam phrases detected`. If it was a genuine enquiry, **Not spam** saves it as an ordinary form submission and tells RiffRaff it got it wrong.
 
 ## How held submissions work
 
@@ -222,7 +222,19 @@ Each entry shows a preview of the submission along with its spam score and the r
 
 ### Releasing a false positive
 
-Open a held submission from the RiffRaff listing and use **Release**. This saves the submission as a normal Statamic form submission, exactly as if RiffRaff had not flagged it, and removes it from the held queue.
+Use **Not spam**, on the RiffRaff listing or when you open a held submission. This saves the submission as a normal Statamic form submission, exactly as if RiffRaff had not flagged it, removes it from the held queue, and tells RiffRaff it got this one wrong.
+
+The page then says what RiffRaff did with the report: it recorded it, it had already been told, or it already agreed. It also says what happened to the message in shared learning, RiffRaff's list of messages your team has marked as spam: removed, already absent, not kept because shared learning is off for your team, and so on. The release does not depend on the report. If RiffRaff cannot be reached, does not recognise the check, or is limiting reports (30 a minute), the submission is still released and the page shows a warning with the reason.
+
+A submission held before RiffRaff began returning an evaluation id is reported by its text alone. The text sent is the same text that was scored, built from the submission with the same excluded fields.
+
+### Reporting spam that got through
+
+When RiffRaff lets a spam submission through, open the form's submissions list in the control panel, select it and run **Report to RiffRaff as spam**. It needs the **View RiffRaff** permission. The same wording is shown afterwards, and more than one submission can be selected, up to RiffRaff's limit of 30 reports a minute.
+
+For each submission the addon keeps the evaluation id RiffRaff returned when it scored it, so RiffRaff can link the report to that check. The id is stored with the submission under a key starting with an underscore, which Statamic keeps apart from the form's fields, so it is not shown in the control panel and does not appear in form emails. On a release of Statamic that does not keep such keys apart, the id is not stored, and the report goes by the submission's text alone, as it does for a submission that arrived before this feature.
+
+Reporting does not delete the submission or mark it as spam in Statamic. Do that separately if you want to.
 
 ### Deleting held submissions
 
@@ -234,6 +246,7 @@ The addon only sends data to the RiffRaff API (`ALT_RIFFRAFF_BASE_URL`, `https:/
 
 - **On every form submission** (unless spam checking is skipped due to missing credentials): the concatenated content of all submitted fields except those in `excluded_content_fields` and the form's honeypot field, plus, if they can be identified from the submission, the sender's email address and a subject line, when the form carried a valid signed timestamp, the number of seconds between the form loading and being submitted, and, only if you have turned on `ALT_RIFFRAFF_SEND_IP` or the matching setting, the sender's IP address.
 - **When authenticating with email and password** (deprecated, and only if no API key is configured): the configured `ALT_RIFFRAFF_EMAIL` and `ALT_RIFFRAFF_PASSWORD` are sent to the RiffRaff login endpoint to obtain a token.
+- **When you report a wrong verdict** with **Not spam** or **Report to RiffRaff as spam**: whether it was spam or not, the evaluation id if there is one, and the text of the submission, built the same way as for scoring. If your team has shared learning turned on, RiffRaff keeps or removes the text accordingly; otherwise it discards it.
 - **When viewing the RiffRaff control panel page**: a request is made to RiffRaff's usage endpoint to display how much of your plan's quota has been used. No site or submission data is sent with this request. If RiffRaff cannot be reached, the page still loads and the usage panel is left out.
 - **When running `riffraff:connect`**: the site name you give it, then a code RiffRaff issued, every few seconds until the request is approved, denied or expires.
 - **When running `riffraff:status`**: the same usage request as the control panel page.

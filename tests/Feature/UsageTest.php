@@ -201,7 +201,7 @@ it('limits the length of a refusal message', function () {
     try {
         RiffRaff::token();
     } catch (SignInRefused $refusal) {
-        expect(mb_strlen($refusal->getMessage()))->toBeLessThanOrEqual(300);
+        expect($refusal->getMessage())->toBe(str_repeat('a', 300) . '...');
 
         return;
     }

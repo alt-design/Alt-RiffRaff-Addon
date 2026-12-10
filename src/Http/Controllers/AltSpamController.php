@@ -4,8 +4,13 @@ declare(strict_types=1);
 
 namespace AltDesign\RiffRaff\Http\Controllers;
 
+use AltDesign\RiffRaff\Reports\Reporter;
+use AltDesign\RiffRaff\Reports\ReportResult;
+use AltDesign\RiffRaff\Reports\Verdict;
+use AltDesign\RiffRaff\Support\EvaluationRecord;
 use AltDesign\RiffRaff\Support\RiffRaff;
 use AltDesign\RiffRaff\Support\SignInRefused;
+use AltDesign\RiffRaff\Support\SubmissionContent;
 use AltDesign\RiffRaff\Support\TemplateGuard;
 use Carbon\Carbon;
 use Illuminate\Http\Client\ConnectionException;
@@ -101,7 +106,26 @@ class AltSpamController
 
         $manager->disk()->delete($path);
 
-        return redirect(cp_route('riffraff.index'))->with('success', 'Submission released.');
+        $report = Reporter::report(
+            Verdict::NotSpam,
+            EvaluationRecord::fromResponse($submission['evaluation_id'] ?? null),
+            SubmissionContent::build((array) ($submission['data'] ?? []), SubmissionContent::excludedFields($form->honeypot())),
+        );
+
+        return $this->releasedRedirect($report);
+    }
+
+    private function releasedRedirect(ReportResult $report): RedirectResponse
+    {
+        $summary = TemplateGuard::breakMustaches($report->summary);
+
+        if ($report->reported) {
+            return redirect(cp_route('riffraff.index'))->with('success', 'Submission released. ' . $summary);
+        }
+
+        return redirect(cp_route('riffraff.index'))
+            ->with('success', 'Submission released.')
+            ->with('warning', 'It could not be reported to RiffRaff as not spam. ' . $summary);
     }
 
     public function destroy(string $id): RedirectResponse

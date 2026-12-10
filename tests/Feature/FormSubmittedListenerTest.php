@@ -537,6 +537,72 @@ it('still holds a spam submission when the IP address is sent', function () {
     expect(submitForm())->toBeFalse();
 });
 
+it('keeps the evaluation id with a held submission', function () {
+    fakeEvaluateResponse(['is_spam' => true, 'score' => 270, 'evaluation_id' => 4821]);
+
+    $event = makeFormSubmittedEvent(
+        blueprintFields: [['handle' => 'message', 'field' => ['type' => 'textarea']]],
+        data: ['message' => 'Buy viagra now'],
+        submissionId: 'held-with-id',
+    );
+
+    (new FormSubmittedListener)->handle($event);
+
+    $stored = YAML::parse(File::get(base_path('content/riffraff/held-with-id.yaml')));
+
+    expect($stored['evaluation_id'])->toBe(4821)
+        ->and($stored['data'])->toBe(['message' => 'Buy viagra now']);
+});
+
+it('keeps no evaluation id with a held submission when the API sends none', function (array $reply) {
+    fakeEvaluateResponse(['is_spam' => true, 'score' => 270, ...$reply]);
+
+    $event = makeFormSubmittedEvent(
+        blueprintFields: [['handle' => 'message', 'field' => ['type' => 'textarea']]],
+        data: ['message' => 'Buy viagra now'],
+        submissionId: 'held-without-id',
+    );
+
+    (new FormSubmittedListener)->handle($event);
+
+    $stored = YAML::parse(File::get(base_path('content/riffraff/held-without-id.yaml')));
+
+    expect($stored['evaluation_id'])->toBeNull();
+})->with([
+    'older API' => [[]],
+    'null' => [['evaluation_id' => null]],
+    'zero' => [['evaluation_id' => 0]],
+    'text' => [['evaluation_id' => 'abc']],
+]);
+
+it('keeps the evaluation id with a submission that is let through', function () {
+    fakeEvaluateResponse(['evaluation_id' => 4822]);
+
+    $event = makeFormSubmittedEvent(
+        blueprintFields: [['handle' => 'message', 'field' => ['type' => 'textarea']]],
+        data: ['message' => 'A genuine enquiry'],
+    );
+    $event->submission->shouldReceive('set')->once()->with('_riffraff_evaluation_id', 4822);
+
+    expect((new FormSubmittedListener)->handle($event))->toBeTrue();
+});
+
+it('keeps nothing with a submission that is let through when the API sends no id', function (array $reply) {
+    fakeEvaluateResponse($reply);
+
+    $event = makeFormSubmittedEvent(
+        blueprintFields: [['handle' => 'message', 'field' => ['type' => 'textarea']]],
+        data: ['message' => 'A genuine enquiry'],
+    );
+    $event->submission->shouldNotReceive('set');
+
+    expect((new FormSubmittedListener)->handle($event))->toBeTrue();
+})->with([
+    'older API' => [[]],
+    'null' => [['evaluation_id' => null]],
+    'zero' => [['evaluation_id' => 0]],
+]);
+
 it('gives up on RiffRaff after the timeout rather than holding the submission', function () {
     $timeouts = [];
     Http::fake(function (Request $request, array $options) use (&$timeouts) {

@@ -7,7 +7,7 @@
                 <h1 class="rr:text-xl rr:font-semibold rr:text-gray-900">Held spam submissions</h1>
                 <p class="rr:text-sm rr:text-gray-600 rr:mt-1">
                     Riff-Raff flagged these form submissions before they reached your entries. Check each one and
-                    release it if it was a genuine enquiry.
+                    choose Not spam if it was a genuine enquiry. That releases it and tells Riff-Raff it got it wrong.
                 </p>
             </div>
 
@@ -86,6 +86,12 @@
         @if (session('success'))
             <div class="rr:bg-green-50 rr:border rr:border-green-200 rr:text-green-800 rr:text-sm rr:rounded-md rr:px-4 rr:py-3 rr:mt-5">
                 {{ session('success') }}
+            </div>
+        @endif
+
+        @if (session('warning'))
+            <div class="rr:bg-amber-50 rr:border rr:border-amber-200 rr:text-amber-900 rr:text-sm rr:rounded-md rr:px-4 rr:py-3 rr:mt-5">
+                {{ session('warning') }}
             </div>
         @endif
 
@@ -199,7 +205,7 @@
                                         @csrf
                                         <button type="submit"
                                                 class="rr:inline-flex rr:items-center rr:px-3 rr:py-1.5 rr:text-sm rr:font-semibold rr:rounded-md rr:border rr:border-transparent rr:text-white rr:bg-green-600 rr:hover:bg-green-700">
-                                            Release
+                                            Not spam
                                         </button>
                                     </form>
                                 </div>
