@@ -152,10 +152,27 @@ class RiffRaff
         ]);
 
         if ($response->failed()) {
-            throw new SignInRefused($response->status(), self::refusalMessage($response));
+            throw self::isRefusal($response)
+                ? new SignInRefused($response->status(), self::refusalMessage($response))
+                : new ConnectionException('RiffRaff answered the sign in with HTTP status ' . $response->status() . '.');
         }
 
         return $response->json('data');
+    }
+
+    /**
+     * A server error or a rate limit says nothing about the credentials, so it
+     * is treated as RiffRaff being unavailable rather than as a refusal.
+     */
+    private static function isRefusal(Response $response): bool
+    {
+        if (in_array($response->status(), [401, 403, 410], true)) {
+            return true;
+        }
+
+        return $response->status() !== 429
+            && $response->status() < 500
+            && is_string($response->json('message'));
     }
 
     private static function refusalMessage(Response $response): string
