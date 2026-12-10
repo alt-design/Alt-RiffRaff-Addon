@@ -147,6 +147,58 @@ it('says how many were reported when some fail', function () {
         ->toThrow(Exception::class, '1 of 2 submissions were reported. RiffRaff limits reports to 30 a minute.');
 });
 
+it('signs in once for the whole run', function () {
+    config(['alt-riffraff.api_key' => '', 'alt-riffraff.api_email' => 'site@example.test', 'alt-riffraff.api_password' => 'secret-password']);
+    Http::fake([
+        'https://api.riff-raff.test/api/login' => Http::response(['data' => '9|from-login']),
+        ACTION_REPORT_URL => Http::response(['evaluation' => 'recorded', 'shared_learning' => 'stored']),
+    ]);
+
+    runAction(savedSubmission(evaluationId: 1), savedSubmission(evaluationId: 2), savedSubmission(evaluationId: 3));
+
+    Http::assertSentCount(4);
+});
+
+it('stops at the first connection failure and says how many were not attempted', function () {
+    Http::fake([ACTION_REPORT_URL => Http::sequence()
+        ->push(['evaluation' => 'recorded', 'shared_learning' => 'stored'])
+        ->pushFailedConnection(),
+    ]);
+
+    expect(fn () => runAction(
+        savedSubmission(evaluationId: 1),
+        savedSubmission(evaluationId: 2),
+        savedSubmission(evaluationId: 3),
+        savedSubmission(evaluationId: 4),
+    ))->toThrow(Exception::class, '1 of 4 submissions were reported. 2 were not attempted. RiffRaff could not be reached');
+
+    Http::assertSentCount(2);
+});
+
+it('stops when RiffRaff rate limits the run', function () {
+    Http::fake([ACTION_REPORT_URL => Http::sequence()
+        ->push(['evaluation' => 'recorded', 'shared_learning' => 'stored'])
+        ->push([], 429),
+    ]);
+
+    expect(fn () => runAction(savedSubmission(evaluationId: 1), savedSubmission(evaluationId: 2), savedSubmission(evaluationId: 3)))
+        ->toThrow(Exception::class, '1 of 3 submissions were reported. 1 was not attempted. RiffRaff limits reports to 30 a minute.');
+
+    Http::assertSentCount(2);
+});
+
+it('carries on past a submission RiffRaff does not recognise', function () {
+    Http::fake([ACTION_REPORT_URL => Http::sequence()
+        ->push(['message' => 'Not found'], 404)
+        ->push(['evaluation' => 'recorded', 'shared_learning' => 'stored']),
+    ]);
+
+    expect(fn () => runAction(savedSubmission(evaluationId: 1), savedSubmission(evaluationId: 2)))
+        ->toThrow(Exception::class, '1 of 2 submissions were reported. RiffRaff could not find the check');
+
+    Http::assertSentCount(2);
+});
+
 it('runs from the control panel submissions list', function () {
     Http::fake([ACTION_REPORT_URL => Http::response(['evaluation' => 'recorded', 'shared_learning' => 'stored'])]);
     $submission = savedSubmission(evaluationId: 31);

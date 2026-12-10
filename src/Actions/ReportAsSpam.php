@@ -59,24 +59,36 @@ class ReportAsSpam extends Action
      */
     public function run($items, $values)
     {
-        $results = $items->map(fn (Submission $submission): ReportResult => $this->report($submission));
+        $token = Reporter::token();
+        $results = collect();
+
+        foreach ($items as $submission) {
+            $result = $token instanceof ReportResult ? $token : $this->report($submission, $token);
+            $results->push($result);
+
+            if ($result->stops) {
+                break;
+            }
+        }
+
+        $notAttempted = $items->count() - $results->count();
         $failed = $results->reject(fn (ReportResult $result): bool => $result->reported);
 
         if ($failed->isNotEmpty()) {
-            throw new Exception($this->failureMessage($results, $failed));
+            throw new Exception($this->failureMessage($items->count(), $notAttempted, $failed, $results));
         }
 
         return ['message' => $this->successMessage($results)];
     }
 
-    private function report(Submission $submission): ReportResult
+    private function report(Submission $submission, string $token): ReportResult
     {
         $content = SubmissionContent::build(
             $submission->data()->all(),
             SubmissionContent::excludedFields($submission->form()->honeypot()),
         );
 
-        return Reporter::report(Verdict::Spam, EvaluationRecord::recall($submission), $content);
+        return Reporter::report(Verdict::Spam, EvaluationRecord::recall($submission), $content, $token);
     }
 
     /**
@@ -90,17 +102,23 @@ class ReportAsSpam extends Action
     }
 
     /**
-     * @param  Collection<int, ReportResult>  $results
      * @param  Collection<int, ReportResult>  $failed
+     * @param  Collection<int, ReportResult>  $results
      */
-    private function failureMessage(Collection $results, Collection $failed): string
+    private function failureMessage(int $total, int $notAttempted, Collection $failed, Collection $results): string
     {
         $reasons = $failed->pluck('summary')->unique()->implode(' ');
 
-        if ($results->count() === 1) {
+        if ($total === 1) {
             return $reasons;
         }
 
-        return ($results->count() - $failed->count()) . ' of ' . $results->count() . ' submissions were reported. ' . $reasons;
+        $skipped = match ($notAttempted) {
+            0 => '',
+            1 => '1 was not attempted. ',
+            default => $notAttempted . ' were not attempted. ',
+        };
+
+        return ($results->count() - $failed->count()) . ' of ' . $total . ' submissions were reported. ' . $skipped . $reasons;
     }
 }

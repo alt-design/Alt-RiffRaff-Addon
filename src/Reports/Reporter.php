@@ -23,10 +23,32 @@ class Reporter
     private const MAX_REASON_LENGTH = 300;
 
     /**
+     * The token to report with, or the failure that stops anything being
+     * reported. A caller reporting several submissions fetches it once.
+     */
+    public static function token(): string|ReportResult
+    {
+        try {
+            $token = RiffRaff::token();
+        } catch (SignInRefused $refusal) {
+            return ReportResult::failed('RiffRaff refused to sign this site in. RiffRaff said: ' . $refusal->getMessage(), stops: true);
+        } catch (ConnectionException) {
+            return ReportResult::failed('RiffRaff could not be reached, so the report was not sent. Try again in a moment.', stops: true);
+        }
+
+        if ($token === null || $token === '') {
+            return ReportResult::failed('This site is not connected to RiffRaff. Run php please riffraff:connect "Site name" to connect it.', stops: true);
+        }
+
+        return $token;
+    }
+
+    /**
      * @param  int|null  $evaluationId  The id RiffRaff returned when it scored the submission, if it did.
      * @param  string  $content  The content string that was sent to be scored.
+     * @param  string|null  $token  A token from token(), to avoid signing in again.
      */
-    public static function report(Verdict $verdict, ?int $evaluationId, string $content): ReportResult
+    public static function report(Verdict $verdict, ?int $evaluationId, string $content, ?string $token = null): ReportResult
     {
         $payload = ['type' => $verdict->value];
 
@@ -42,23 +64,21 @@ class Reporter
             return ReportResult::failed('There was nothing to report: the submission has no text and RiffRaff did not give it an id.');
         }
 
+        $token ??= self::token();
+
+        if ($token instanceof ReportResult) {
+            return $token;
+        }
+
         try {
-            $token = RiffRaff::token();
-
-            if ($token === null || $token === '') {
-                return ReportResult::failed('This site is not connected to RiffRaff. Run php please riffraff:connect "Site name" to connect it.');
-            }
-
             $response = Http::withHeaders([
                 'Authorization' => 'Bearer ' . $token,
                 'Accept' => 'application/json',
             ])
                 ->timeout(RiffRaff::TIMEOUT_SECONDS)
                 ->post(RiffRaff::url('api_report_path', '/api/report'), $payload);
-        } catch (SignInRefused $refusal) {
-            return ReportResult::failed('RiffRaff refused to sign this site in. RiffRaff said: ' . $refusal->getMessage());
         } catch (ConnectionException) {
-            return ReportResult::failed('RiffRaff could not be reached, so the report was not sent. Try again in a moment.');
+            return ReportResult::failed('RiffRaff could not be reached, so the report was not sent. Try again in a moment.', stops: true);
         }
 
         return self::interpret($response);
@@ -79,7 +99,7 @@ class Reporter
             422 => 'RiffRaff did not accept the report. ' . self::reason($response),
             429 => 'RiffRaff limits reports to 30 a minute. Try again shortly.',
             default => 'RiffRaff answered with HTTP status ' . $response->status() . '.',
-        });
+        }, stops: in_array($response->status(), [401, 429], true));
     }
 
     private static function text(mixed $value): ?string

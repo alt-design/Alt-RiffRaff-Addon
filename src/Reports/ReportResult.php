@@ -25,9 +25,13 @@ final class ReportResult
         'off' => 'Shared learning is turned off for your team, so the message was not kept.',
     ];
 
+    /**
+     * @param  bool  $stops  Whether trying the next submission would fail the same way.
+     */
     private function __construct(
         public readonly bool $reported,
         public readonly string $summary,
+        public readonly bool $stops = false,
     ) {}
 
     public static function accepted(?string $evaluation, ?string $sharedLearning): self
@@ -40,8 +44,8 @@ final class ReportResult
         return new self(true, $sentences === [] ? 'RiffRaff accepted the report.' : implode(' ', $sentences));
     }
 
-    public static function failed(string $reason): self
+    public static function failed(string $reason, bool $stops = false): self
     {
-        return new self(false, $reason);
+        return new self(false, $reason, $stops);
     }
 }
