@@ -69,6 +69,78 @@ it('lets the intro and the header wrap rather than run off the page', function (
         ->assertSee('rr:min-w-0 rr:flex-1', false);
 });
 
+it('keeps the form filter inside a 320px screen', function () {
+    holdOne('one');
+
+    $html = $this->actingAs($this->user)->get(cp_route('riffraff.index'))->assertOk()->getContent();
+
+    expect($html)->toContain('<div class="rr:w-full rr:sm:w-auto">' . "\n" . '                    <label for="riffraff-form"')
+        ->and($html)->toContain('class="rr:max-w-full rr:rounded-md');
+});
+
+it('uses table roles on the stacked layout, which display changes would otherwise strip', function () {
+    holdOne('one');
+
+    $html = $this->actingAs($this->user)->get(cp_route('riffraff.index'))->assertOk()->getContent();
+
+    expect(substr_count($html, 'role="columnheader" scope="col"'))->toBe(6)
+        ->and($html)->toContain('<table role="table"')
+        ->and($html)->toContain('<tbody role="rowgroup"')
+        ->and(substr_count($html, 'role="cell"'))->toBe(6)
+        ->and(substr_count($html, '<tr role="row"'))->toBe(2);
+});
+
+it('gives each row buttons names that start with the visible text and say which submission', function () {
+    holdOne('one');
+
+    $this->actingAs($this->user)
+        ->get(cp_route('riffraff.index'))
+        ->assertSee('aria-label="Review, contact form, flagged ', false)
+        ->assertSee('aria-label="Not spam, contact form, flagged ', false);
+});
+
+it('uses a green that is dark enough for white text on the Not spam buttons', function (string $view) {
+    holdOne('one');
+
+    $url = $view === 'index' ? cp_route('riffraff.index') : cp_route('riffraff.show', ['id' => 'one']);
+
+    $this->actingAs($this->user)->get($url)->assertOk()
+        ->assertSee('rr:bg-green-700 rr:hover:bg-green-800', false)
+        ->assertDontSee('rr:bg-green-600', false);
+})->with(['index', 'show']);
+
+it('announces the outcome of a release and moves focus to it', function () {
+    $this->actingAs($this->user)
+        ->withSession(['success' => 'Released.', 'warning' => 'It could not be reported.', 'error' => 'Failed.'])
+        ->get(cp_route('riffraff.index'))
+        ->assertSee('role="status" tabindex="-1" autofocus class="rr:bg-green-50', false)
+        ->assertSee('role="status" tabindex="-1" autofocus class="rr:bg-amber-50', false)
+        ->assertSee('role="alert" tabindex="-1" autofocus class="rr:bg-red-50', false);
+});
+
+it('starts amber and red messages with a word that does not rely on colour', function () {
+    $this->actingAs($this->user)
+        ->withSession(['warning' => 'It could not be reported.', 'error' => 'Failed.'])
+        ->get(cp_route('riffraff.index'))
+        ->assertSee('Warning:</strong> It could not be reported.', false)
+        ->assertSee('Problem:</strong> Failed.', false);
+});
+
+it('closes the delete all panel on Escape and returns focus to its summary', function () {
+    holdOne('one');
+
+    $this->actingAs($this->user)
+        ->get(cp_route('riffraff.index'))
+        ->assertSee("event.key === 'Escape'", false)
+        ->assertSee("this.querySelector('summary').focus()", false);
+});
+
+it('uses a quota warning colour dark enough to read', function () {
+    $html = (string) File::get(__DIR__ . '/../../resources/views/index.blade.php');
+
+    expect($html)->not->toContain('rr:text-orange-600')->and($html)->toContain('rr:text-orange-700');
+});
+
 it('ships a stylesheet that has every class the pages use', function (string $view) {
     $manifest = json_decode((string) File::get(__DIR__ . '/../../resources/dist/build/manifest.json'), true);
     $stylesheet = (string) File::get(__DIR__ . '/../../resources/dist/build/' . $manifest['resources/css/riffraff.css']['file']);

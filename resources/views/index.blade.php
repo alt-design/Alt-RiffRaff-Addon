@@ -15,7 +15,8 @@
             </div>
 
             @if ($totalCount > 0)
-                <details class="rr:relative">
+                <details class="rr:relative"
+                         onkeydown="if (event.key === 'Escape' && this.open) { this.open = false; this.querySelector('summary').focus(); }">
                     <summary class="rr:list-none rr:cursor-pointer rr:inline-flex rr:items-center rr:px-3 rr:py-1.5 rr:text-sm rr:font-medium rr:rounded-md rr:border rr:border-gray-300 rr:text-gray-600 rr:bg-white rr:hover:bg-gray-50">
                         Delete all&hellip;
                     </summary>
@@ -69,38 +70,38 @@
                 @if ($usageView['is_over_quota'])
                     <p class="rr:text-xs rr:text-red-600 rr:mt-2">Quota reached. Further submissions will not be checked until the reset date.</p>
                 @elseif ($usageView['is_near_cap'])
-                    <p class="rr:text-xs rr:text-orange-600 rr:mt-2">Approaching your monthly limit. Consider upgrading before submissions stop being checked.</p>
+                    <p class="rr:text-xs rr:text-orange-700 rr:mt-2">Approaching your monthly limit. Consider upgrading before submissions stop being checked.</p>
                 @endif
             </div>
         @endif
 
         @if ($passwordSignInWarning)
-            <div class="rr:bg-amber-50 rr:border rr:border-amber-200 rr:text-amber-900 rr:text-sm rr:rounded-md rr:px-4 rr:py-3 rr:mt-5">
-                {{ $passwordSignInWarning }}
+            <div role="status" class="rr:bg-amber-50 rr:border rr:border-amber-200 rr:text-amber-900 rr:text-sm rr:rounded-md rr:px-4 rr:py-3 rr:mt-5">
+                <strong class="rr:font-semibold">Warning:</strong> {{ $passwordSignInWarning }}
             </div>
         @endif
 
         @if ($signInRefusal)
-            <div class="rr:bg-red-50 rr:border rr:border-red-200 rr:text-red-800 rr:text-sm rr:rounded-md rr:px-4 rr:py-3 rr:mt-5">
-                RiffRaff refused to sign this site in, so form submissions are being let through unchecked. RiffRaff said: {{ $signInRefusal }}
+            <div role="alert" class="rr:bg-red-50 rr:border rr:border-red-200 rr:text-red-800 rr:text-sm rr:rounded-md rr:px-4 rr:py-3 rr:mt-5">
+                <strong class="rr:font-semibold">Problem:</strong> RiffRaff refused to sign this site in, so form submissions are being let through unchecked. RiffRaff said: {{ $signInRefusal }}
             </div>
         @endif
 
         @if (session('success'))
-            <div class="rr:bg-green-50 rr:border rr:border-green-200 rr:text-green-800 rr:text-sm rr:rounded-md rr:px-4 rr:py-3 rr:mt-5">
+            <div role="status" tabindex="-1" autofocus class="rr:bg-green-50 rr:border rr:border-green-200 rr:text-green-800 rr:text-sm rr:rounded-md rr:px-4 rr:py-3 rr:mt-5">
                 {{ session('success') }}
             </div>
         @endif
 
         @if (session('warning'))
-            <div class="rr:bg-amber-50 rr:border rr:border-amber-200 rr:text-amber-900 rr:text-sm rr:rounded-md rr:px-4 rr:py-3 rr:mt-5">
-                {{ session('warning') }}
+            <div role="status" tabindex="-1" autofocus class="rr:bg-amber-50 rr:border rr:border-amber-200 rr:text-amber-900 rr:text-sm rr:rounded-md rr:px-4 rr:py-3 rr:mt-5">
+                <strong class="rr:font-semibold">Warning:</strong> {{ session('warning') }}
             </div>
         @endif
 
         @if (session('error'))
-            <div class="rr:bg-red-50 rr:border rr:border-red-200 rr:text-red-800 rr:text-sm rr:rounded-md rr:px-4 rr:py-3 rr:mt-5">
-                {{ session('error') }}
+            <div role="alert" tabindex="-1" autofocus class="rr:bg-red-50 rr:border rr:border-red-200 rr:text-red-800 rr:text-sm rr:rounded-md rr:px-4 rr:py-3 rr:mt-5">
+                <strong class="rr:font-semibold">Problem:</strong> {{ session('error') }}
             </div>
         @endif
 
@@ -114,10 +115,10 @@
                            class="rr:w-full rr:sm:w-64 rr:rounded-md rr:border rr:border-gray-300 rr:text-sm rr:px-3 rr:py-1.5">
                 </div>
 
-                <div>
+                <div class="rr:w-full rr:sm:w-auto">
                     <label for="riffraff-form" class="rr:block rr:text-xs rr:font-medium rr:text-gray-600 rr:mb-1">Form</label>
                     <select id="riffraff-form" name="form"
-                            class="rr:rounded-md rr:border rr:border-gray-300 rr:text-sm rr:px-3 rr:py-1.5">
+                            class="rr:max-w-full rr:rounded-md rr:border rr:border-gray-300 rr:text-sm rr:px-3 rr:py-1.5">
                         <option value="">All forms</option>
                         @foreach ($formOptions as $option)
                             <option value="{{ $option }}" @selected($formFilter === $option)>{{ $option }}</option>
@@ -155,28 +156,28 @@
         @endif
 
         <div class="rr:bg-white rr:border rr:border-gray-200 rr:rounded-md rr:shadow-sm rr:overflow-hidden rr:mt-4">
-            <table class="rr:block rr:md:table rr:w-full rr:text-sm rr:border-collapse">
-                <thead class="rr:hidden rr:md:table-header-group rr:bg-gray-50 rr:border-b rr:border-gray-200">
-                    <tr>
-                        <th class="rr:text-left rr:px-4 rr:py-2 rr:font-medium rr:text-gray-600 rr:uppercase rr:text-xs rr:tracking-wider">Score</th>
-                        <th class="rr:text-left rr:px-4 rr:py-2 rr:font-medium rr:text-gray-600 rr:uppercase rr:text-xs rr:tracking-wider">Why it was flagged</th>
-                        <th class="rr:text-left rr:px-4 rr:py-2 rr:font-medium rr:text-gray-600 rr:uppercase rr:text-xs rr:tracking-wider">Submission</th>
-                        <th class="rr:text-left rr:px-4 rr:py-2 rr:font-medium rr:text-gray-600 rr:uppercase rr:text-xs rr:tracking-wider">Form</th>
-                        <th class="rr:text-left rr:px-4 rr:py-2 rr:font-medium rr:text-gray-600 rr:uppercase rr:text-xs rr:tracking-wider">Flagged</th>
-                        <th class="rr:px-4 rr:py-2"></th>
+            <table role="table" class="rr:block rr:md:table rr:w-full rr:text-sm rr:border-collapse">
+                <thead role="rowgroup" class="rr:hidden rr:md:table-header-group rr:bg-gray-50 rr:border-b rr:border-gray-200">
+                    <tr role="row">
+                        <th role="columnheader" scope="col" class="rr:text-left rr:px-4 rr:py-2 rr:font-medium rr:text-gray-600 rr:uppercase rr:text-xs rr:tracking-wider">Score</th>
+                        <th role="columnheader" scope="col" class="rr:text-left rr:px-4 rr:py-2 rr:font-medium rr:text-gray-600 rr:uppercase rr:text-xs rr:tracking-wider">Why it was flagged</th>
+                        <th role="columnheader" scope="col" class="rr:text-left rr:px-4 rr:py-2 rr:font-medium rr:text-gray-600 rr:uppercase rr:text-xs rr:tracking-wider">Submission</th>
+                        <th role="columnheader" scope="col" class="rr:text-left rr:px-4 rr:py-2 rr:font-medium rr:text-gray-600 rr:uppercase rr:text-xs rr:tracking-wider">Form</th>
+                        <th role="columnheader" scope="col" class="rr:text-left rr:px-4 rr:py-2 rr:font-medium rr:text-gray-600 rr:uppercase rr:text-xs rr:tracking-wider">Flagged</th>
+                        <th role="columnheader" scope="col" class="rr:px-4 rr:py-2"><span class="rr:sr-only">Actions</span></th>
                     </tr>
                 </thead>
-                <tbody class="rr:block rr:md:table-row-group">
+                <tbody role="rowgroup" class="rr:block rr:md:table-row-group">
                     @forelse ($submissions as $item)
-                        <tr class="rr:block rr:md:table-row rr:p-4 rr:md:p-0 rr:border-b rr:border-gray-200 rr:last:border-b-0 rr:align-top">
-                            <td class="rr:block rr:md:table-cell rr:px-0 rr:py-1.5 rr:md:px-4 rr:md:py-3 rr:md:whitespace-nowrap">
+                        <tr role="row" class="rr:block rr:md:table-row rr:p-4 rr:md:p-0 rr:border-b rr:border-gray-200 rr:last:border-b-0 rr:align-top">
+                            <td role="cell" class="rr:block rr:md:table-cell rr:px-0 rr:py-1.5 rr:md:px-4 rr:md:py-3 rr:md:whitespace-nowrap">
                                 <span class="{{ $columnLabel }}">Score</span>
                                 <span class="rr:inline-flex rr:items-center rr:px-2 rr:py-0.5 rr:rounded rr:text-xs rr:font-semibold {{ $item['score_view']['is_over'] ? 'rr:bg-red-100 rr:text-red-700' : 'rr:bg-amber-100 rr:text-amber-700' }}">
                                     {{ $item['score_view']['score'] }} / {{ $item['score_view']['threshold'] }}
                                 </span>
                                 <p class="rr:text-xs rr:text-gray-500 rr:mt-1">{{ $item['score_view']['margin_label'] }}</p>
                             </td>
-                            <td class="rr:block rr:md:table-cell rr:px-0 rr:py-1.5 rr:md:px-4 rr:md:py-3 rr:text-gray-800 rr:md:max-w-xs rr:break-words">
+                            <td role="cell" class="rr:block rr:md:table-cell rr:px-0 rr:py-1.5 rr:md:px-4 rr:md:py-3 rr:text-gray-800 rr:md:max-w-xs rr:break-words">
                                 <span class="{{ $columnLabel }}">Why it was flagged</span>
                                 @if (count($item['reasons']))
                                     <p>{{ $item['reasons'][0] }}</p>
@@ -189,30 +190,32 @@
                                     <span class="rr:text-gray-500">No reasons recorded</span>
                                 @endif
                             </td>
-                            <td class="rr:block rr:md:table-cell rr:px-0 rr:py-1.5 rr:md:px-4 rr:md:py-3 rr:text-gray-700 rr:md:max-w-xs rr:break-words">
+                            <td role="cell" class="rr:block rr:md:table-cell rr:px-0 rr:py-1.5 rr:md:px-4 rr:md:py-3 rr:text-gray-700 rr:md:max-w-xs rr:break-words">
                                 <span class="{{ $columnLabel }}">Submission</span>
                                 {{ $item['preview'] !== '' ? $item['preview'] : 'No preview available' }}
                             </td>
-                            <td class="rr:block rr:md:table-cell rr:px-0 rr:py-1.5 rr:md:px-4 rr:md:py-3 rr:break-words">
+                            <td role="cell" class="rr:block rr:md:table-cell rr:px-0 rr:py-1.5 rr:md:px-4 rr:md:py-3 rr:break-words">
                                 <span class="{{ $columnLabel }}">Form</span>
                                 <a class="rr:text-blue-600 rr:underline rr:hover:text-blue-700" href="{{ cp_route('forms.show', $item['form_slug']) }}">
                                     {{ $item['form_slug'] }}
                                 </a>
                             </td>
-                            <td class="rr:block rr:md:table-cell rr:px-0 rr:py-1.5 rr:md:px-4 rr:md:py-3 rr:text-gray-600 rr:md:whitespace-nowrap" title="{{ $item['flagged_at_formatted'] }}">
+                            <td role="cell" class="rr:block rr:md:table-cell rr:px-0 rr:py-1.5 rr:md:px-4 rr:md:py-3 rr:text-gray-600 rr:md:whitespace-nowrap" title="{{ $item['flagged_at_formatted'] }}">
                                 <span class="{{ $columnLabel }}">Flagged</span>
                                 {{ $item['flagged_at_human'] }}
                             </td>
-                            <td class="rr:block rr:md:table-cell rr:px-0 rr:pt-3 rr:pb-0 rr:md:px-4 rr:md:py-3">
+                            <td role="cell" class="rr:block rr:md:table-cell rr:px-0 rr:pt-3 rr:pb-0 rr:md:px-4 rr:md:py-3">
                                 <div class="rr:flex rr:flex-wrap rr:items-center rr:gap-2 rr:md:justify-end">
                                     <a href="{{ cp_route('riffraff.show', ['id' => $item['id']]) }}"
+                                       aria-label="Review, {{ $item['form_slug'] }} form, flagged {{ $item['flagged_at_human'] }}"
                                        class="rr:inline-flex rr:items-center rr:px-3 rr:py-1.5 rr:text-sm rr:font-medium rr:rounded-md rr:border rr:border-gray-300 rr:text-gray-700 rr:bg-white rr:hover:bg-gray-50">
                                         Review
                                     </a>
                                     <form method="POST" action="{{ cp_route('riffraff.store', ['id' => $item['id']]) }}">
                                         @csrf
                                         <button type="submit"
-                                                class="rr:inline-flex rr:items-center rr:px-3 rr:py-1.5 rr:text-sm rr:font-semibold rr:rounded-md rr:border rr:border-transparent rr:text-white rr:bg-green-600 rr:hover:bg-green-700">
+                                                aria-label="Not spam, {{ $item['form_slug'] }} form, flagged {{ $item['flagged_at_human'] }}"
+                                                class="rr:inline-flex rr:items-center rr:px-3 rr:py-1.5 rr:text-sm rr:font-semibold rr:rounded-md rr:border rr:border-transparent rr:text-white rr:bg-green-700 rr:hover:bg-green-800">
                                             Not spam
                                         </button>
                                     </form>
@@ -220,8 +223,8 @@
                             </td>
                         </tr>
                     @empty
-                        <tr class="rr:block rr:md:table-row">
-                            <td colspan="6" class="rr:block rr:md:table-cell rr:px-4 rr:py-10 rr:text-center">
+                        <tr role="row" class="rr:block rr:md:table-row">
+                            <td role="cell" colspan="6" class="rr:block rr:md:table-cell rr:px-4 rr:py-10 rr:text-center">
                                 @if ($totalCount === 0)
                                     <p class="rr:text-sm rr:font-medium rr:text-gray-700">Nothing held for review</p>
                                     <p class="rr:text-xs rr:text-gray-500 rr:mt-1">Every form submission is currently reaching your entries as normal.</p>

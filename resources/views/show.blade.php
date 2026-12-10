@@ -79,7 +79,7 @@
             <form method="POST" action="{{ cp_route('riffraff.store', ['id' => $submission['id']]) }}">
                 @csrf
                 <button type="submit"
-                        class="rr:inline-flex rr:items-center rr:px-4 rr:py-2 rr:text-sm rr:font-semibold rr:rounded-md rr:border rr:border-transparent rr:text-white rr:bg-green-600 rr:hover:bg-green-700">
+                        class="rr:inline-flex rr:items-center rr:px-4 rr:py-2 rr:text-sm rr:font-semibold rr:rounded-md rr:border rr:border-transparent rr:text-white rr:bg-green-700 rr:hover:bg-green-800">
                     Not spam
                 </button>
             </form>
