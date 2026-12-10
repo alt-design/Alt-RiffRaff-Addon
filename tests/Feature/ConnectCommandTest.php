@@ -807,6 +807,9 @@ function zeroDowntimeSite(bool $shareAddons, bool $linkCurrent = true): array
     $release = $root . '/releases/1';
 
     File::ensureDirectoryExists($release . '/resources');
+    File::ensureDirectoryExists($release . '/storage/framework/cache');
+    File::ensureDirectoryExists($release . '/app');
+    File::put($release . '/composer.json', '{"autoload": {"psr-4": {"App\\\\": "app/"}}}');
 
     if ($linkCurrent) {
         symlink($release, $root . '/current');
