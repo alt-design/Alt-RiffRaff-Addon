@@ -74,7 +74,7 @@ it('lets a user with the permission release a held submission', function () {
     Form::make('contact')->title('Contact')->save();
     $path = storeHeldSubmissionFile('held-2');
 
-    Role::make('cp-access')->permissions(['access cp', 'view riffraff', 'view contact form submissions'])->save();
+    Role::make('cp-access')->permissions(['access cp', 'view riffraff', 'view contact form submissions', 'manage contact form spam'])->save();
     $user = User::make()->assignRole('cp-access')->save();
 
     $this->actingAs($user)

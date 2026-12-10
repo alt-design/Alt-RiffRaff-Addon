@@ -109,7 +109,7 @@ it('refuses to show, release or delete a held submission from a form the user ca
 it('lists and deletes only the held submissions from forms the user can view', function () {
     holdFor('contact-hold', 'contact');
     holdFor('quotes-hold', 'quotes');
-    $user = userWith(['access cp', 'view riffraff', 'view contact form submissions']);
+    $user = userWith(['access cp', 'view riffraff', 'view contact form submissions', 'delete contact form submissions']);
 
     $this->actingAs($user)
         ->get(cp_route('riffraff.index'))
@@ -127,7 +127,7 @@ it('lets a user with access to the form show, release and delete its held submis
     Http::fake();
     holdFor('held-1', 'contact');
     holdFor('held-2', 'contact');
-    $user = userWith(['access cp', 'view riffraff', 'view contact form submissions']);
+    $user = userWith(['access cp', 'view riffraff', 'view contact form submissions', 'delete contact form submissions', 'manage contact form spam']);
 
     $this->actingAs($user)->get(cp_route('riffraff.show', ['id' => 'held-1']))->assertOk();
     $this->actingAs($user)->post(cp_route('riffraff.store', ['id' => 'held-1']))->assertRedirect();
@@ -135,6 +135,37 @@ it('lets a user with access to the form show, release and delete its held submis
 
     expect(File::exists(base_path('content/riffraff/held-1.yaml')))->toBeFalse()
         ->and(File::exists(base_path('content/riffraff/held-2.yaml')))->toBeFalse();
+});
+
+it('refuses a view-only user the delete and release abilities', function (string $method, string $route) {
+    Http::fake();
+    holdFor('held-1', 'contact');
+    $user = userWith(['access cp', 'view riffraff', 'view contact form submissions']);
+
+    $this->actingAs($user)->call($method, cp_route($route, ['id' => 'held-1']))->assertForbidden();
+
+    expect(File::exists(base_path('content/riffraff/held-1.yaml')))->toBeTrue()
+        ->and($this->contact->submissions()->count())->toBe(0);
+    Http::assertNothingSent();
+})->with([
+    'release' => ['POST', 'riffraff.store'],
+    'delete' => ['DELETE', 'riffraff.destroy'],
+]);
+
+it('leaves held submissions alone when a view-only user deletes all', function () {
+    holdFor('held-1', 'contact');
+    $user = userWith(['access cp', 'view riffraff', 'view contact form submissions']);
+
+    $this->actingAs($user)->delete(cp_route('riffraff.destroyAll'))->assertRedirect();
+
+    expect(File::exists(base_path('content/riffraff/held-1.yaml')))->toBeTrue();
+});
+
+it('does not let managing spam stand in for deleting submissions', function () {
+    holdFor('held-1', 'contact');
+    $user = userWith(['access cp', 'view riffraff', 'view contact form submissions', 'manage contact form spam']);
+
+    $this->actingAs($user)->delete(cp_route('riffraff.destroy', ['id' => 'held-1']))->assertForbidden();
 });
 
 it('lets a super user deal with any held submission', function () {

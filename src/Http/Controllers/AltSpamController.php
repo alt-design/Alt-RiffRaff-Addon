@@ -27,6 +27,7 @@ use Statamic\Facades\User;
 use Statamic\Facades\YAML;
 use Statamic\Filesystem\Manager;
 use Statamic\Forms\Submission;
+use Statamic\Policies\FormSubmissionPolicy;
 
 class AltSpamController
 {
@@ -77,7 +78,7 @@ class AltSpamController
         abort_unless($manager->disk()->exists($path), 404);
 
         $data = YAML::parse((string) $manager->disk()->get($path));
-        abort_unless($this->canViewForm((string) ($data['form_slug'] ?? '')), 403);
+        abort_unless($this->allows('view', (string) ($data['form_slug'] ?? '')), 403);
 
         $submission = $this->presentSubmission($data, $manager->disk()->lastModified($path));
 
@@ -99,7 +100,7 @@ class AltSpamController
         }
 
         $submission = YAML::parse((string) $manager->disk()->get($path));
-        abort_unless($this->canViewForm((string) ($submission['form_slug'] ?? '')), 403);
+        abort_unless($this->allows($this->releaseAbility(), (string) ($submission['form_slug'] ?? '')), 403);
 
         $form = Form::find($submission['form_slug'] ?? null);
 
@@ -140,7 +141,7 @@ class AltSpamController
 
         if ($manager->disk()->exists($path)) {
             $data = YAML::parse((string) $manager->disk()->get($path));
-            abort_unless($this->canViewForm((string) ($data['form_slug'] ?? '')), 403);
+            abort_unless($this->allows('delete', (string) ($data['form_slug'] ?? '')), 403);
 
             $manager->disk()->delete($path);
         }
@@ -155,7 +156,7 @@ class AltSpamController
         foreach ($manager->disk()->getFiles(self::STORAGE_PATH) as $path) {
             $data = YAML::parse((string) $manager->disk()->get($path));
 
-            if ($this->canViewForm((string) ($data['form_slug'] ?? ''))) {
+            if ($this->allows('delete', (string) ($data['form_slug'] ?? ''))) {
                 $manager->disk()->delete($path);
             }
         }
@@ -164,10 +165,20 @@ class AltSpamController
     }
 
     /**
-     * Holding a submission does not widen who may read it: the user needs the
-     * same access to the form's submissions that Statamic itself requires.
+     * Releasing puts the submission in the form's real list and sends its
+     * emails, which Statamic treats as marking it not spam. Releases of
+     * Statamic before that ability existed only have delete.
      */
-    private function canViewForm(string $formSlug): bool
+    private function releaseAbility(): string
+    {
+        return method_exists(FormSubmissionPolicy::class, 'markAsNotSpam') ? 'markAsNotSpam' : 'delete';
+    }
+
+    /**
+     * Holding a submission does not widen what a user may do with it: each
+     * action needs the ability Statamic's own submission policy requires.
+     */
+    private function allows(string $ability, string $formSlug): bool
     {
         $user = User::current();
 
@@ -181,7 +192,7 @@ class AltSpamController
 
         $form = Form::find($formSlug);
 
-        return $form !== null && $user->can('viewSubmissions', $form);
+        return $form !== null && $user->can($ability, $form->makeSubmission());
     }
 
     /**
@@ -196,7 +207,7 @@ class AltSpamController
         return $manager->disk()->getFiles(self::STORAGE_PATH)
             ->filter(fn (string $path): bool => Str::endsWith($path, '.yaml'))
             ->map(fn (string $path): array => [YAML::parse((string) $manager->disk()->get($path)), $manager->disk()->lastModified($path)])
-            ->filter(fn (array $held): bool => $this->canViewForm((string) ($held[0]['form_slug'] ?? '')))
+            ->filter(fn (array $held): bool => $this->allows('view', (string) ($held[0]['form_slug'] ?? '')))
             ->map(fn (array $held): array => $this->presentSubmission($held[0], $held[1]))
             ->values();
     }
