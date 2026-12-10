@@ -113,9 +113,33 @@ it('announces the outcome of a release and moves focus to it', function () {
     $this->actingAs($this->user)
         ->withSession(['success' => 'Released.', 'warning' => 'It could not be reported.', 'error' => 'Failed.'])
         ->get(cp_route('riffraff.index'))
-        ->assertSee('role="status" tabindex="-1" autofocus class="rr:bg-green-50', false)
-        ->assertSee('role="status" tabindex="-1" autofocus class="rr:bg-amber-50', false)
-        ->assertSee('role="alert" tabindex="-1" autofocus class="rr:bg-red-50', false);
+        ->assertSee('role="status" tabindex="-1" data-riffraff-outcome class="rr:bg-green-50', false)
+        ->assertSee('role="status" tabindex="-1" data-riffraff-outcome class="rr:bg-amber-50', false)
+        ->assertSee('role="alert" tabindex="-1" data-riffraff-outcome class="rr:bg-red-50', false)
+        ->assertSee("querySelector('[data-riffraff-outcome]')", false)
+        ->assertSee('requestAnimationFrame', false);
+});
+
+it('adds no focus script when there is no outcome to announce', function () {
+    $this->actingAs($this->user)
+        ->get(cp_route('riffraff.index'))
+        ->assertOk()
+        ->assertDontSee('data-riffraff-outcome', false);
+});
+
+it('anchors the delete all panel to the right of its trigger at every width', function () {
+    holdOne('one');
+
+    $this->actingAs($this->user)
+        ->get(cp_route('riffraff.index'))
+        ->assertSee('rr:absolute rr:right-0 rr:z-10', false)
+        ->assertDontSee('rr:md:left-auto', false);
+});
+
+it('spells the product RiffRaff in the text of both pages', function () {
+    foreach (['index', 'show'] as $view) {
+        expect((string) File::get(__DIR__ . '/../../resources/views/' . $view . '.blade.php'))->not->toContain('Riff-Raff');
+    }
 });
 
 it('starts amber and red messages with a word that does not rely on colour', function () {

@@ -42,7 +42,7 @@
                     @endforeach
                 </ul>
             @else
-                <p class="rr:text-sm rr:text-gray-500">Riff-Raff did not record specific reasons for this submission.</p>
+                <p class="rr:text-sm rr:text-gray-500">RiffRaff did not record specific reasons for this submission.</p>
             @endif
         </div>
 

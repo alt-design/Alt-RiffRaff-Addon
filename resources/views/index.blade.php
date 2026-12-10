@@ -9,8 +9,8 @@
             <div class="rr:min-w-0 rr:flex-1">
                 <h1 class="rr:text-xl rr:font-semibold rr:text-gray-900">Held spam submissions</h1>
                 <p class="rr:text-sm rr:text-gray-600 rr:mt-1">
-                    Riff-Raff flagged these form submissions before they reached your entries. Check each one and
-                    choose Not spam if it was a genuine enquiry. That releases it and tells Riff-Raff it got it wrong.
+                    RiffRaff flagged these form submissions before they reached your entries. Check each one and
+                    choose Not spam if it was a genuine enquiry. That releases it and tells RiffRaff it got it wrong.
                 </p>
             </div>
 
@@ -20,7 +20,7 @@
                     <summary class="rr:list-none rr:cursor-pointer rr:inline-flex rr:items-center rr:px-3 rr:py-1.5 rr:text-sm rr:font-medium rr:rounded-md rr:border rr:border-gray-300 rr:text-gray-600 rr:bg-white rr:hover:bg-gray-50">
                         Delete all&hellip;
                     </summary>
-                    <div class="rr:absolute rr:left-0 rr:md:left-auto rr:md:right-0 rr:z-10 rr:mt-2 rr:w-72 rr:max-w-[calc(100vw-2rem)] rr:bg-white rr:border rr:border-gray-200 rr:rounded-md rr:shadow-lg rr:p-4">
+                    <div class="rr:absolute rr:right-0 rr:z-10 rr:mt-2 rr:w-72 rr:max-w-[calc(100vw-2rem)] rr:bg-white rr:border rr:border-gray-200 rr:rounded-md rr:shadow-lg rr:p-4">
                         <p class="rr:text-sm rr:text-gray-700 rr:mb-3">
                             This permanently deletes all {{ $totalCount }} held submission{{ $totalCount === 1 ? '' : 's' }},
                             including any that may have been genuine enquiries.
@@ -42,7 +42,7 @@
             <div class="rr:bg-white rr:border rr:border-gray-200 rr:rounded-md rr:shadow-sm rr:p-4 rr:mt-5">
                 <div class="rr:flex rr:items-baseline rr:justify-between rr:flex-wrap rr:gap-2">
                     <div>
-                        <h2 class="rr:text-sm rr:font-semibold rr:text-gray-900">Riff-Raff usage this month</h2>
+                        <h2 class="rr:text-sm rr:font-semibold rr:text-gray-900">RiffRaff usage this month</h2>
                         @if ($usageView['plan_name'])
                             <p class="rr:text-xs rr:text-gray-600 rr:mt-0.5">
                                 Plan: {{ $usageView['plan_name'] }}@if ($usageView['is_exempt']) &middot; Exempt @endif
@@ -88,19 +88,19 @@
         @endif
 
         @if (session('success'))
-            <div role="status" tabindex="-1" autofocus class="rr:bg-green-50 rr:border rr:border-green-200 rr:text-green-800 rr:text-sm rr:rounded-md rr:px-4 rr:py-3 rr:mt-5">
+            <div role="status" tabindex="-1" data-riffraff-outcome class="rr:bg-green-50 rr:border rr:border-green-200 rr:text-green-800 rr:text-sm rr:rounded-md rr:px-4 rr:py-3 rr:mt-5">
                 {{ session('success') }}
             </div>
         @endif
 
         @if (session('warning'))
-            <div role="status" tabindex="-1" autofocus class="rr:bg-amber-50 rr:border rr:border-amber-200 rr:text-amber-900 rr:text-sm rr:rounded-md rr:px-4 rr:py-3 rr:mt-5">
+            <div role="status" tabindex="-1" data-riffraff-outcome class="rr:bg-amber-50 rr:border rr:border-amber-200 rr:text-amber-900 rr:text-sm rr:rounded-md rr:px-4 rr:py-3 rr:mt-5">
                 <strong class="rr:font-semibold">Warning:</strong> {{ session('warning') }}
             </div>
         @endif
 
         @if (session('error'))
-            <div role="alert" tabindex="-1" autofocus class="rr:bg-red-50 rr:border rr:border-red-200 rr:text-red-800 rr:text-sm rr:rounded-md rr:px-4 rr:py-3 rr:mt-5">
+            <div role="alert" tabindex="-1" data-riffraff-outcome class="rr:bg-red-50 rr:border rr:border-red-200 rr:text-red-800 rr:text-sm rr:rounded-md rr:px-4 rr:py-3 rr:mt-5">
                 <strong class="rr:font-semibold">Problem:</strong> {{ session('error') }}
             </div>
         @endif
@@ -239,4 +239,20 @@
             </table>
         </div>
     </div>
+
+    @if (session('success') || session('warning') || session('error'))
+        <script>
+            window.addEventListener('load', function () {
+                window.requestAnimationFrame(function () {
+                    window.requestAnimationFrame(function () {
+                        var outcome = document.querySelector('[data-riffraff-outcome]');
+
+                        if (outcome) {
+                            outcome.focus();
+                        }
+                    });
+                });
+            });
+        </script>
+    @endif
 @endsection
