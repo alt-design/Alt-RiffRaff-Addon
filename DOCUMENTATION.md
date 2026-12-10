@@ -40,6 +40,7 @@ Configuration lives in `config/alt-riffraff.php` and is driven by the following 
 | `ALT_RIFFRAFF_EMAIL` | Deprecated | The email address of your RiffRaff account. Used to log in and obtain a token on each request when no API key is set. Connect with [`riffraff:connect`](#connecting-a-site) instead. |
 | `ALT_RIFFRAFF_PASSWORD` | Deprecated | The password for the RiffRaff account above. Connect with [`riffraff:connect`](#connecting-a-site) instead. |
 | `ALT_RIFFRAFF_BASE_URL` | No | Overrides the RiffRaff API base URL. Defaults to `https://api.riff-raff.dev`. Only needed for self-hosted or non-standard installations. |
+| `ALT_RIFFRAFF_SEND_IP` | No | Set to `true` to send the IP address of whoever submits a form to RiffRaff with each check. Off by default, and off after upgrading. An IP address is personal data, so your privacy notice needs to mention it before you turn this on. See [Sending the sender's IP address](#sending-the-senders-ip-address). |
 | `ALT_RIFFRAFF_DUPLICATE_WINDOW` | No | How many seconds an identical submission to the same form is treated as a duplicate and dropped. Defaults to `60`. Set it to `0` to turn duplicate checking off. See [Duplicate submissions](#duplicate-submissions). |
 
 ### Authentication
@@ -132,6 +133,14 @@ Every submitted field is concatenated into a single block of content and sent to
 
 Add the handle of any field you don't want included, for example internal tracking fields, hidden metadata, or anything that shouldn't leave the site. The form's configured honeypot field is always excluded automatically, in addition to anything listed here.
 
+### Sending the sender's IP address
+
+RiffRaff can use the IP address of whoever submitted the form to help spot spam. The addon does not send it unless you turn it on, either with `ALT_RIFFRAFF_SEND_IP=true` in the environment or with the **Send the sender's IP address** switch in the addon's settings in the control panel (Statamic 6). The environment variable wins when both are set. A site that upgrades from an earlier release, or that has a published config file without the `send_ip` entry, keeps sending nothing.
+
+**An IP address is personal data.** Before you turn this on, make sure the site's privacy notice says that the IP address of anyone who submits a form is sent to RiffRaff to help detect spam.
+
+The address is the one Laravel reports for the request, `$request->ip()`. Behind a load balancer or a proxy such as Cloudflare, that is the visitor's address only when the site's trusted proxies are set up (`bootstrap/app.php`, `trustProxies`); otherwise it is the proxy's. RiffRaff ignores private addresses, Cloudflare's own addresses and the address of the calling server. When no address can be found, nothing is sent. The address goes in the body of the request to RiffRaff, never in the URL or a header, and a RiffRaff API that does not support it ignores it.
+
 ## Submission timing
 
 Bots post a form the moment it loads. RiffRaff scores a submission that arrives within a few seconds of the form being shown (under 2 seconds scores higher than under 5, and neither alone is enough to hold a submission).
@@ -223,7 +232,7 @@ A held submission can be deleted individually from its listing, or all held subm
 
 The addon only sends data to the RiffRaff API (`ALT_RIFFRAFF_BASE_URL`, `https://api.riff-raff.dev` by default) over HTTPS, and only in these cases:
 
-- **On every form submission** (unless spam checking is skipped due to missing credentials): the concatenated content of all submitted fields except those in `excluded_content_fields` and the form's honeypot field, plus, if they can be identified from the submission, the sender's email address and a subject line, and when the form carried a valid signed timestamp, the number of seconds between the form loading and being submitted.
+- **On every form submission** (unless spam checking is skipped due to missing credentials): the concatenated content of all submitted fields except those in `excluded_content_fields` and the form's honeypot field, plus, if they can be identified from the submission, the sender's email address and a subject line, when the form carried a valid signed timestamp, the number of seconds between the form loading and being submitted, and, only if you have turned on `ALT_RIFFRAFF_SEND_IP` or the matching setting, the sender's IP address.
 - **When authenticating with email and password** (deprecated, and only if no API key is configured): the configured `ALT_RIFFRAFF_EMAIL` and `ALT_RIFFRAFF_PASSWORD` are sent to the RiffRaff login endpoint to obtain a token.
 - **When viewing the RiffRaff control panel page**: a request is made to RiffRaff's usage endpoint to display how much of your plan's quota has been used. No site or submission data is sent with this request. If RiffRaff cannot be reached, the page still loads and the usage panel is left out.
 - **When running `riffraff:connect`**: the site name you give it, then a code RiffRaff issued, every few seconds until the request is approved, denied or expires.

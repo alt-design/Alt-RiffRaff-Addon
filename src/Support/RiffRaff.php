@@ -102,15 +102,37 @@ class RiffRaff
 
     public static function apiKeyFromSettings(): ?string
     {
+        $value = self::setting('api_key');
+
+        return is_string($value) && $value !== '' ? $value : null;
+    }
+
+    /**
+     * Whether to send the form sender's IP address with each check. Off unless
+     * switched on, so a site upgrading from a release without the option, or
+     * with a config file published before it, sends nothing. `ALT_RIFFRAFF_SEND_IP`
+     * wins over the control panel setting when it is set.
+     */
+    public static function sendsSenderIp(): bool
+    {
+        $configured = config('alt-riffraff.send_ip');
+
+        if ($configured !== null && $configured !== '') {
+            return filter_var($configured, FILTER_VALIDATE_BOOLEAN);
+        }
+
+        return filter_var(self::setting('send_ip'), FILTER_VALIDATE_BOOLEAN);
+    }
+
+    private static function setting(string $handle): mixed
+    {
         $addon = Addon::get(self::ADDON_ID);
 
         if (! $addon || ! method_exists($addon, 'setting')) {
             return null;
         }
 
-        $value = $addon->setting('api_key');
-
-        return is_string($value) && $value !== '' ? $value : null;
+        return $addon->setting($handle);
     }
 
     private static function tokenFromLogin(): ?string

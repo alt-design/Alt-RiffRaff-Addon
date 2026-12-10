@@ -53,6 +53,10 @@ ALT_RIFFRAFF_API_KEY=
 
 `ALT_RIFFRAFF_EMAIL` and `ALT_RIFFRAFF_PASSWORD` are deprecated. A site still set up with them shows a warning in the control panel and in `php please riffraff:status`. Run `php please riffraff:connect` to move it over, then remove both variables.
 
+## Sending the sender's IP address
+
+The addon can send the IP address of whoever submits a form to RiffRaff, to help spot spam. It is off by default and stays off when you upgrade. Turn it on with `ALT_RIFFRAFF_SEND_IP=true` or in the addon's settings. An IP address is personal data, so your privacy notice needs to mention it first. See [the documentation](DOCUMENTATION.md#sending-the-senders-ip-address).
+
 ## Basic usage
 
 1. The addon checks every form submission for spam. There is nothing to add to your templates.

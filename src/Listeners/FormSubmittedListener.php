@@ -69,6 +69,10 @@ class FormSubmittedListener
             $payload['seconds_to_submit'] = $secondsToSubmit;
         }
 
+        if ($ip = $this->senderIp()) {
+            $payload['ip'] = $ip;
+        }
+
         $response = $this->evaluate($token, $payload);
 
         if ($response === null || $response->failed()) {
@@ -104,6 +108,21 @@ class FormSubmittedListener
         }
 
         return true;
+    }
+
+    /**
+     * The sender's address as Laravel resolves it, which follows the trusted
+     * proxy settings of the site, or null when it is off or cannot be found.
+     */
+    private function senderIp(): ?string
+    {
+        if (! RiffRaff::sendsSenderIp()) {
+            return null;
+        }
+
+        $ip = request()->ip();
+
+        return is_string($ip) && filter_var($ip, FILTER_VALIDATE_IP) !== false ? $ip : null;
     }
 
     private function token(): ?string

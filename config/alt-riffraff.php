@@ -13,6 +13,8 @@ return [
     // Deprecated: run `php please riffraff:connect "Site name"` instead, then remove both.
     'api_email' => env('ALT_RIFFRAFF_EMAIL', ''),
     'api_password' => env('ALT_RIFFRAFF_PASSWORD', ''),
+    // An IP address is personal data. Leave this off unless the site's privacy notice says the sender's IP address is sent to RiffRaff.
+    'send_ip' => env('ALT_RIFFRAFF_SEND_IP'),
     'excluded_content_fields' => [
         'page_uri',
         'form_reference',

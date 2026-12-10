@@ -6,12 +6,14 @@ use AltDesign\RiffRaff\Listeners\FormSubmittedListener;
 use AltDesign\RiffRaff\Support\RiffRaff;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
+use Illuminate\Http\Request as IncomingRequest;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Statamic\Contracts\Forms\Form as FormContract;
 use Statamic\Contracts\Forms\Submission as SubmissionContract;
 use Statamic\Events\FormSubmitted;
+use Statamic\Facades\Addon;
 use Statamic\Facades\YAML;
 use Statamic\Fields\Blueprint;
 
@@ -394,6 +396,145 @@ it('does not log the password when the sign in is refused', function () {
     Log::shouldNotHaveReceived('warning', [Mockery::any(), Mockery::on(
         fn (array $context): bool => str_contains(json_encode($context) ?: '', 'secret-password'),
     )]);
+});
+
+function submitFromAddress(?string $address): void
+{
+    $request = IncomingRequest::create('/contact', 'POST');
+
+    if ($address === null) {
+        $request->server->remove('REMOTE_ADDR');
+    } else {
+        $request->server->set('REMOTE_ADDR', $address);
+    }
+
+    app()->instance('request', $request);
+
+    submitForm();
+}
+
+it('sends the sender IP address in the JSON body when the setting is on', function () {
+    config(['alt-riffraff.send_ip' => true]);
+    fakeEvaluateResponse();
+
+    submitFromAddress('203.0.113.7');
+
+    Http::assertSent(fn (Request $request): bool => $request['ip'] === '203.0.113.7'
+        && $request->isJson()
+        && ! str_contains($request->url(), '203.0.113.7')
+        && collect($request->headers())->flatten()->every(fn (string $value): bool => ! str_contains($value, '203.0.113.7')));
+});
+
+it('sends no IP address by default', function () {
+    fakeEvaluateResponse();
+
+    submitFromAddress('203.0.113.7');
+
+    Http::assertSent(fn (Request $request): bool => ! array_key_exists('ip', $request->data()));
+});
+
+it('sends no IP address when the setting is off', function () {
+    config(['alt-riffraff.send_ip' => false]);
+    fakeEvaluateResponse();
+
+    submitFromAddress('203.0.113.7');
+
+    Http::assertSent(fn (Request $request): bool => ! array_key_exists('ip', $request->data()));
+});
+
+it('sends no IP address when a config file published before the option has no entry for it', function () {
+    $config = config('alt-riffraff');
+    unset($config['send_ip']);
+    config(['alt-riffraff' => $config]);
+    fakeEvaluateResponse();
+
+    submitFromAddress('203.0.113.7');
+
+    Http::assertSent(fn (Request $request): bool => ! array_key_exists('ip', $request->data()));
+});
+
+it('sends no IP address when the setting is on but no address can be found', function () {
+    config(['alt-riffraff.send_ip' => true]);
+    fakeEvaluateResponse();
+
+    submitFromAddress(null);
+
+    Http::assertSent(fn (Request $request): bool => ! array_key_exists('ip', $request->data()));
+});
+
+it('sends no IP address when the address is not a valid one', function () {
+    config(['alt-riffraff.send_ip' => true]);
+    fakeEvaluateResponse();
+
+    submitFromAddress('not-an-address');
+
+    Http::assertSent(fn (Request $request): bool => ! array_key_exists('ip', $request->data()));
+});
+
+it('sends the address the application resolves behind a trusted proxy', function () {
+    config(['alt-riffraff.send_ip' => true]);
+    fakeEvaluateResponse();
+    $proxied = IncomingRequest::create('/contact', 'POST', server: [
+        'REMOTE_ADDR' => '10.0.0.1',
+        'HTTP_X_FORWARDED_FOR' => '198.51.100.23',
+    ]);
+    IncomingRequest::setTrustedProxies(['10.0.0.1'], IncomingRequest::HEADER_X_FORWARDED_FOR);
+    app()->instance('request', $proxied);
+
+    try {
+        submitForm();
+    } finally {
+        IncomingRequest::setTrustedProxies([], IncomingRequest::HEADER_X_FORWARDED_FOR);
+    }
+
+    Http::assertSent(fn (Request $request): bool => $request['ip'] === '198.51.100.23');
+});
+
+it('ignores a forwarded address from a proxy the application does not trust', function () {
+    config(['alt-riffraff.send_ip' => true]);
+    fakeEvaluateResponse();
+    app()->instance('request', IncomingRequest::create('/contact', 'POST', server: [
+        'REMOTE_ADDR' => '203.0.113.7',
+        'HTTP_X_FORWARDED_FOR' => '198.51.100.23',
+    ]));
+
+    submitForm();
+
+    Http::assertSent(fn (Request $request): bool => $request['ip'] === '203.0.113.7');
+});
+
+it('uses the control panel setting when the environment does not set one', function () {
+    Addon::get('alt-design/alt-riffraff')->settings()->set(['send_ip' => true])->save();
+    fakeEvaluateResponse();
+
+    try {
+        submitFromAddress('203.0.113.7');
+
+        Http::assertSent(fn (Request $request): bool => $request['ip'] === '203.0.113.7');
+    } finally {
+        File::delete(resource_path('addons/alt-riffraff.yaml'));
+    }
+});
+
+it('lets the environment turn the setting off over the control panel', function () {
+    Addon::get('alt-design/alt-riffraff')->settings()->set(['send_ip' => true])->save();
+    config(['alt-riffraff.send_ip' => false]);
+    fakeEvaluateResponse();
+
+    try {
+        submitFromAddress('203.0.113.7');
+
+        Http::assertSent(fn (Request $request): bool => ! array_key_exists('ip', $request->data()));
+    } finally {
+        File::delete(resource_path('addons/alt-riffraff.yaml'));
+    }
+});
+
+it('still holds a spam submission when the IP address is sent', function () {
+    config(['alt-riffraff.send_ip' => true]);
+    fakeEvaluateResponse(['is_spam' => true, 'score' => 270, 'threshold' => 100]);
+
+    expect(submitForm())->toBeFalse();
 });
 
 it('gives up on RiffRaff after the timeout rather than holding the submission', function () {

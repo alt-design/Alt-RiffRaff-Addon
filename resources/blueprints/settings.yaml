@@ -19,3 +19,15 @@ tabs:
               listable: hidden
               visibility: visible
               replicator_preview: false
+          -
+            handle: send_ip
+            field:
+              type: toggle
+              display: Send the sender's IP address
+              instructions: "An IP address is personal data. Only turn this on once your privacy notice says that the IP address of anyone who submits a form is sent to RiffRaff to help spot spam. It is off by default. If `ALT_RIFFRAFF_SEND_IP` is set in the environment, that value is used instead and this setting is ignored."
+              instructions_position: above
+              default: false
+              width: 50
+              listable: hidden
+              visibility: visible
+              replicator_preview: false

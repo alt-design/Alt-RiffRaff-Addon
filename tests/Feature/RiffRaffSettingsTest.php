@@ -61,3 +61,41 @@ it('saves the api key from the addon settings screen', function () {
 
     expect(RiffRaff::apiKey())->toBe('saved-from-cp');
 });
+
+it('does not send the sender IP address unless it is switched on', function () {
+    config(['alt-riffraff.send_ip' => null]);
+
+    expect(RiffRaff::sendsSenderIp())->toBeFalse();
+});
+
+it('switches the sender IP address on from the addon settings screen', function () {
+    config(['alt-riffraff.send_ip' => null]);
+    $user = User::make()->makeSuper()->save();
+
+    $this->actingAs($user)
+        ->patch(cp_route('addons.settings.update', 'alt-riffraff'), ['send_ip' => true])
+        ->assertOk();
+
+    expect(RiffRaff::sendsSenderIp())->toBeTrue();
+});
+
+it('says on the addon settings screen that the IP address is personal data', function () {
+    $blueprint = Addon::get('alt-design/alt-riffraff')->settingsBlueprint();
+
+    expect($blueprint->field('send_ip')->get('instructions'))->toContain('personal data')
+        ->and($blueprint->field('send_ip')->get('instructions'))->toContain('privacy notice')
+        ->and($blueprint->field('send_ip')->get('default'))->toBeFalse();
+});
+
+it('lets the environment variable win over the sender IP address setting', function (mixed $configured, bool $expected) {
+    Addon::get('alt-design/alt-riffraff')->settings()->set(['send_ip' => true])->save();
+    config(['alt-riffraff.send_ip' => $configured]);
+
+    expect(RiffRaff::sendsSenderIp())->toBe($expected);
+})->with([
+    'environment off' => [false, false],
+    'environment off as text' => ['false', false],
+    'environment on' => [true, true],
+    'environment unset' => [null, true],
+    'environment empty' => ['', true],
+]);
