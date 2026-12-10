@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Statamic\Facades\Form;
+use Statamic\Facades\User;
 use Statamic\Facades\YAML;
 use Statamic\Filesystem\Manager;
 use Statamic\Forms\Submission;
@@ -76,6 +77,8 @@ class AltSpamController
         abort_unless($manager->disk()->exists($path), 404);
 
         $data = YAML::parse((string) $manager->disk()->get($path));
+        abort_unless($this->canViewForm((string) ($data['form_slug'] ?? '')), 403);
+
         $submission = $this->presentSubmission($data, $manager->disk()->lastModified($path));
 
         return view('alt-riffraff::show', [
@@ -96,6 +99,8 @@ class AltSpamController
         }
 
         $submission = YAML::parse((string) $manager->disk()->get($path));
+        abort_unless($this->canViewForm((string) ($submission['form_slug'] ?? '')), 403);
+
         $form = Form::find($submission['form_slug'] ?? null);
 
         if (! $form) {
@@ -134,6 +139,9 @@ class AltSpamController
         $path = self::STORAGE_PATH . '/' . $id . '.yaml';
 
         if ($manager->disk()->exists($path)) {
+            $data = YAML::parse((string) $manager->disk()->get($path));
+            abort_unless($this->canViewForm((string) ($data['form_slug'] ?? '')), 403);
+
             $manager->disk()->delete($path);
         }
 
@@ -145,10 +153,35 @@ class AltSpamController
         $manager = new Manager;
 
         foreach ($manager->disk()->getFiles(self::STORAGE_PATH) as $path) {
-            $manager->disk()->delete($path);
+            $data = YAML::parse((string) $manager->disk()->get($path));
+
+            if ($this->canViewForm((string) ($data['form_slug'] ?? ''))) {
+                $manager->disk()->delete($path);
+            }
         }
 
         return redirect(cp_route('riffraff.index'))->with('success', 'All held submissions deleted.');
+    }
+
+    /**
+     * Holding a submission does not widen who may read it: the user needs the
+     * same access to the form's submissions that Statamic itself requires.
+     */
+    private function canViewForm(string $formSlug): bool
+    {
+        $user = User::current();
+
+        if ($user === null) {
+            return false;
+        }
+
+        if ($user->isSuper()) {
+            return true;
+        }
+
+        $form = Form::find($formSlug);
+
+        return $form !== null && $user->can('viewSubmissions', $form);
     }
 
     /**
@@ -162,11 +195,9 @@ class AltSpamController
 
         return $manager->disk()->getFiles(self::STORAGE_PATH)
             ->filter(fn (string $path): bool => Str::endsWith($path, '.yaml'))
-            ->map(function (string $path) use ($manager): array {
-                $data = YAML::parse((string) $manager->disk()->get($path));
-
-                return $this->presentSubmission($data, $manager->disk()->lastModified($path));
-            })
+            ->map(fn (string $path): array => [YAML::parse((string) $manager->disk()->get($path)), $manager->disk()->lastModified($path)])
+            ->filter(fn (array $held): bool => $this->canViewForm((string) ($held[0]['form_slug'] ?? '')))
+            ->map(fn (array $held): array => $this->presentSubmission($held[0], $held[1]))
             ->values();
     }
 

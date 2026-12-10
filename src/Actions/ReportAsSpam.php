@@ -32,7 +32,7 @@ class ReportAsSpam extends Action
 
     public function authorize($user, $item)
     {
-        return $user->can('view riffraff');
+        return $user->can('view riffraff') && $user->can('view', $item);
     }
 
     public function buttonText()

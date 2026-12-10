@@ -73,7 +73,7 @@ it('is limited to people who can view RiffRaff', function () {
     $submission = savedSubmission();
     $editor = User::make()->id('editor');
     $viewer = User::make()->id('viewer')->assignRole(
-        tap(Role::make('riffraff-viewer')->addPermission('view riffraff'))->save()
+        tap(Role::make('riffraff-viewer')->permissions(['view riffraff', 'view contact form submissions']))->save()
     );
     $super = User::make()->id('super')->makeSuper();
 
@@ -179,7 +179,7 @@ it('is listed as an action for a form submission', function () {
 it('refuses a user who cannot view RiffRaff', function () {
     Http::fake();
     $submission = savedSubmission(evaluationId: 31);
-    $role = tap(Role::make('submissions-only')->permissions(['access cp', 'view contact submissions']))->save();
+    $role = tap(Role::make('submissions-only')->permissions(['access cp', 'view contact form submissions']))->save();
     $user = User::make()->assignRole($role)->save();
 
     $this->actingAs($user)
