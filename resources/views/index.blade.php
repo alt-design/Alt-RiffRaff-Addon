@@ -5,6 +5,36 @@
         $columnLabel = 'rr:md:hidden rr:block rr:text-xs rr:font-medium rr:uppercase rr:tracking-wider rr:text-gray-500 rr:mb-0.5';
     @endphp
     <div class="rr:pt-6 rr:pb-12">
+        @if (session('success'))
+            <div role="status" class="rr:bg-green-50 rr:border rr:border-green-200 rr:text-green-800 rr:text-sm rr:rounded-md rr:px-4 rr:py-3 rr:mb-5">
+                {{ session('success') }}
+            </div>
+        @endif
+
+        @if (session('warning'))
+            <div role="status" class="rr:bg-amber-50 rr:border rr:border-amber-200 rr:text-amber-900 rr:text-sm rr:rounded-md rr:px-4 rr:py-3 rr:mb-5">
+                <strong class="rr:font-semibold">Warning:</strong> {{ session('warning') }}
+            </div>
+        @endif
+
+        @if (session('error'))
+            <div role="alert" class="rr:bg-red-50 rr:border rr:border-red-200 rr:text-red-800 rr:text-sm rr:rounded-md rr:px-4 rr:py-3 rr:mb-5">
+                <strong class="rr:font-semibold">Problem:</strong> {{ session('error') }}
+            </div>
+        @endif
+
+        @if ($signInRefusal)
+            <div role="alert" class="rr:bg-red-50 rr:border rr:border-red-200 rr:text-red-800 rr:text-sm rr:rounded-md rr:px-4 rr:py-3 rr:mb-5">
+                <strong class="rr:font-semibold">Problem:</strong> RiffRaff refused to sign this site in, so form submissions are being let through unchecked. RiffRaff said: {{ $signInRefusal }}
+            </div>
+        @endif
+
+        @if ($passwordSignInWarning)
+            <div role="status" class="rr:bg-amber-50 rr:border rr:border-amber-200 rr:text-amber-900 rr:text-sm rr:rounded-md rr:px-4 rr:py-3 rr:mb-5">
+                <strong class="rr:font-semibold">Warning:</strong> {{ $passwordSignInWarning }}
+            </div>
+        @endif
+
         <div class="rr:flex rr:flex-wrap rr:items-start rr:justify-between rr:gap-4 rr:mb-1">
             <div class="rr:min-w-0 rr:flex-1">
                 <h1 class="rr:text-xl rr:font-semibold rr:text-gray-900">Held spam submissions</h1>
@@ -72,36 +102,6 @@
                 @elseif ($usageView['is_near_cap'])
                     <p class="rr:text-xs rr:text-orange-700 rr:mt-2">Approaching your monthly limit. Consider upgrading before submissions stop being checked.</p>
                 @endif
-            </div>
-        @endif
-
-        @if ($passwordSignInWarning)
-            <div role="status" class="rr:bg-amber-50 rr:border rr:border-amber-200 rr:text-amber-900 rr:text-sm rr:rounded-md rr:px-4 rr:py-3 rr:mt-5">
-                <strong class="rr:font-semibold">Warning:</strong> {{ $passwordSignInWarning }}
-            </div>
-        @endif
-
-        @if ($signInRefusal)
-            <div role="alert" class="rr:bg-red-50 rr:border rr:border-red-200 rr:text-red-800 rr:text-sm rr:rounded-md rr:px-4 rr:py-3 rr:mt-5">
-                <strong class="rr:font-semibold">Problem:</strong> RiffRaff refused to sign this site in, so form submissions are being let through unchecked. RiffRaff said: {{ $signInRefusal }}
-            </div>
-        @endif
-
-        @if (session('success'))
-            <div role="status" tabindex="-1" data-riffraff-outcome class="rr:bg-green-50 rr:border rr:border-green-200 rr:text-green-800 rr:text-sm rr:rounded-md rr:px-4 rr:py-3 rr:mt-5">
-                {{ session('success') }}
-            </div>
-        @endif
-
-        @if (session('warning'))
-            <div role="status" tabindex="-1" data-riffraff-outcome class="rr:bg-amber-50 rr:border rr:border-amber-200 rr:text-amber-900 rr:text-sm rr:rounded-md rr:px-4 rr:py-3 rr:mt-5">
-                <strong class="rr:font-semibold">Warning:</strong> {{ session('warning') }}
-            </div>
-        @endif
-
-        @if (session('error'))
-            <div role="alert" tabindex="-1" data-riffraff-outcome class="rr:bg-red-50 rr:border rr:border-red-200 rr:text-red-800 rr:text-sm rr:rounded-md rr:px-4 rr:py-3 rr:mt-5">
-                <strong class="rr:font-semibold">Problem:</strong> {{ session('error') }}
             </div>
         @endif
 
@@ -239,20 +239,4 @@
             </table>
         </div>
     </div>
-
-    @if (session('success') || session('warning') || session('error'))
-        <script>
-            window.addEventListener('load', function () {
-                window.requestAnimationFrame(function () {
-                    window.requestAnimationFrame(function () {
-                        var outcome = document.querySelector('[data-riffraff-outcome]');
-
-                        if (outcome) {
-                            outcome.focus();
-                        }
-                    });
-                });
-            });
-        </script>
-    @endif
 @endsection

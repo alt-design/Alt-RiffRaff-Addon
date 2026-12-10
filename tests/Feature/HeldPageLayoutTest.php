@@ -109,22 +109,29 @@ it('uses a green that is dark enough for white text on the Not spam buttons', fu
         ->assertDontSee('rr:bg-green-600', false);
 })->with(['index', 'show']);
 
-it('announces the outcome of a release and moves focus to it', function () {
+it('announces the outcome of a release without taking focus itself', function () {
     $this->actingAs($this->user)
         ->withSession(['success' => 'Released.', 'warning' => 'It could not be reported.', 'error' => 'Failed.'])
         ->get(cp_route('riffraff.index'))
-        ->assertSee('role="status" tabindex="-1" data-riffraff-outcome class="rr:bg-green-50', false)
-        ->assertSee('role="status" tabindex="-1" data-riffraff-outcome class="rr:bg-amber-50', false)
-        ->assertSee('role="alert" tabindex="-1" data-riffraff-outcome class="rr:bg-red-50', false)
-        ->assertSee("querySelector('[data-riffraff-outcome]')", false)
-        ->assertSee('requestAnimationFrame', false);
+        ->assertSee('role="status" class="rr:bg-green-50', false)
+        ->assertSee('role="status" class="rr:bg-amber-50', false)
+        ->assertSee('role="alert" class="rr:bg-red-50', false)
+        ->assertDontSee('tabindex="-1"', false)
+        ->assertDontSee('riffraff-outcome', false);
 });
 
-it('adds no focus script when there is no outcome to announce', function () {
-    $this->actingAs($this->user)
+it('puts every message above the heading, so it is the first thing read when the CP focuses the card', function () {
+    $html = $this->actingAs($this->user)
+        ->withSession(['success' => 'Released.', 'warning' => 'Not reported.', 'error' => 'Failed.'])
         ->get(cp_route('riffraff.index'))
         ->assertOk()
-        ->assertDontSee('data-riffraff-outcome', false);
+        ->getContent();
+
+    $heading = strpos($html, 'Held spam submissions</h1>');
+
+    foreach (['Released.', 'Not reported.', 'Failed.'] as $message) {
+        expect(strpos($html, $message))->toBeLessThan($heading);
+    }
 });
 
 it('anchors the delete all panel to the right of its trigger at every width', function () {
