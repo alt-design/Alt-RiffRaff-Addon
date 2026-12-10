@@ -111,7 +111,7 @@ it('uses a green that is dark enough for white text on the Not spam buttons', fu
 
 it('announces the outcome of a release without taking focus itself', function () {
     $this->actingAs($this->user)
-        ->withSession(['success' => 'Released.', 'warning' => 'It could not be reported.', 'error' => 'Failed.'])
+        ->withSession(['riffraff_success' => 'Released.', 'riffraff_warning' => 'It could not be reported.', 'riffraff_error' => 'Failed.'])
         ->get(cp_route('riffraff.index'))
         ->assertSee('role="status" class="rr:bg-green-50', false)
         ->assertSee('role="status" class="rr:bg-amber-50', false)
@@ -122,7 +122,7 @@ it('announces the outcome of a release without taking focus itself', function ()
 
 it('puts every message above the heading, so it is the first thing read when the CP focuses the card', function () {
     $html = $this->actingAs($this->user)
-        ->withSession(['success' => 'Released.', 'warning' => 'Not reported.', 'error' => 'Failed.'])
+        ->withSession(['riffraff_success' => 'Released.', 'riffraff_warning' => 'Not reported.', 'riffraff_error' => 'Failed.'])
         ->get(cp_route('riffraff.index'))
         ->assertOk()
         ->getContent();
@@ -130,7 +130,7 @@ it('puts every message above the heading, so it is the first thing read when the
     $heading = strpos($html, 'Held spam submissions</h1>');
 
     foreach (['Released.', 'Not reported.', 'Failed.'] as $message) {
-        expect(strpos($html, $message))->toBeLessThan($heading);
+        expect(strpos($html, $message))->not->toBeFalse()->toBeLessThan($heading);
     }
 });
 
@@ -151,7 +151,7 @@ it('spells the product RiffRaff in the text of both pages', function () {
 
 it('starts amber and red messages with a word that does not rely on colour', function () {
     $this->actingAs($this->user)
-        ->withSession(['warning' => 'It could not be reported.', 'error' => 'Failed.'])
+        ->withSession(['riffraff_warning' => 'It could not be reported.', 'riffraff_error' => 'Failed.'])
         ->get(cp_route('riffraff.index'))
         ->assertSee('Warning:</strong> It could not be reported.', false)
         ->assertSee('Problem:</strong> Failed.', false);

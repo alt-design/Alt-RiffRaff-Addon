@@ -153,8 +153,10 @@ describe('releasing a held submission', function () {
         $this->actingAs($this->user)
             ->post(cp_route('riffraff.store', ['id' => 'to-report']))
             ->assertRedirect(cp_route('riffraff.index'))
-            ->assertSessionHas('success', 'Submission released. RiffRaff has recorded your report. The message was removed from shared learning.')
-            ->assertSessionMissing('warning');
+            ->assertSessionHas('riffraff_success', 'Submission released. RiffRaff has recorded your report. The message was removed from shared learning.')
+            ->assertSessionMissing('riffraff_warning')
+            ->assertSessionMissing('success')
+            ->assertSessionMissing('error');
 
         Http::assertSent(fn (Request $request): bool => $request->url() === 'https://api.riff-raff.test/api/report'
             && $request->data() === [
@@ -171,7 +173,7 @@ describe('releasing a held submission', function () {
 
         $this->actingAs($this->user)
             ->post(cp_route('riffraff.store', ['id' => 'older-hold']))
-            ->assertSessionHas('success', 'Submission released. The message was removed from shared learning.');
+            ->assertSessionHas('riffraff_success', 'Submission released. The message was removed from shared learning.');
 
         Http::assertSent(fn (Request $request): bool => $request->data() === ['type' => 'not_spam', 'content' => ' Buy cheap watches now']);
     });
@@ -182,7 +184,7 @@ describe('releasing a held submission', function () {
 
         $this->actingAs($this->user)
             ->post(cp_route('riffraff.store', ['id' => 'repeat']))
-            ->assertSessionHas('success', 'Submission released. This had already been reported. No message was sent, so shared learning was not changed.');
+            ->assertSessionHas('riffraff_success', 'Submission released. This had already been reported. No message was sent, so shared learning was not changed.');
     });
 
     it('still releases the submission when RiffRaff does not know the evaluation id', function () {
@@ -192,8 +194,8 @@ describe('releasing a held submission', function () {
         $this->actingAs($this->user)
             ->post(cp_route('riffraff.store', ['id' => 'unknown-id']))
             ->assertRedirect(cp_route('riffraff.index'))
-            ->assertSessionHas('success', 'Submission released.')
-            ->assertSessionHas('warning', fn (string $message): bool => str_starts_with($message, 'It could not be reported to RiffRaff as not spam.')
+            ->assertSessionHas('riffraff_success', 'Submission released.')
+            ->assertSessionHas('riffraff_warning', fn (string $message): bool => str_starts_with($message, 'It could not be reported to RiffRaff as not spam.')
                 && str_contains($message, 'RiffRaff could not find the check this submission came from'));
 
         expect(File::exists(base_path('content/riffraff/unknown-id.yaml')))->toBeFalse();
@@ -205,8 +207,8 @@ describe('releasing a held submission', function () {
 
         $this->actingAs($this->user)
             ->post(cp_route('riffraff.store', ['id' => 'unreachable']))
-            ->assertSessionHas('success', 'Submission released.')
-            ->assertSessionHas('warning', fn (string $message): bool => str_contains($message, 'RiffRaff could not be reached'));
+            ->assertSessionHas('riffraff_success', 'Submission released.')
+            ->assertSessionHas('riffraff_warning', fn (string $message): bool => str_contains($message, 'RiffRaff could not be reached'));
 
         expect(File::exists(base_path('content/riffraff/unreachable.yaml')))->toBeFalse();
     });
@@ -217,7 +219,7 @@ describe('releasing a held submission', function () {
 
         $this->actingAs($this->user)
             ->post(cp_route('riffraff.store', ['id' => 'limited']))
-            ->assertSessionHas('warning', fn (string $message): bool => str_contains($message, '30 a minute'));
+            ->assertSessionHas('riffraff_warning', fn (string $message): bool => str_contains($message, '30 a minute'));
 
         expect(File::exists(base_path('content/riffraff/limited.yaml')))->toBeFalse();
     });
@@ -229,8 +231,8 @@ describe('releasing a held submission', function () {
 
         $this->actingAs($this->user)
             ->post(cp_route('riffraff.store', ['id' => 'not-connected']))
-            ->assertSessionHas('success', 'Submission released.')
-            ->assertSessionHas('warning', fn (string $message): bool => str_contains($message, 'php please riffraff:connect'));
+            ->assertSessionHas('riffraff_success', 'Submission released.')
+            ->assertSessionHas('riffraff_warning', fn (string $message): bool => str_contains($message, 'php please riffraff:connect'));
 
         Http::assertNothingSent();
         expect(File::exists(base_path('content/riffraff/not-connected.yaml')))->toBeFalse();

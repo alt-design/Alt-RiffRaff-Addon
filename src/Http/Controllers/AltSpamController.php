@@ -96,7 +96,7 @@ class AltSpamController
         $path = self::STORAGE_PATH . '/' . $id . '.yaml';
 
         if (! $manager->disk()->exists($path)) {
-            return redirect(cp_route('riffraff.index'))->with('error', 'That submission has already been dealt with.');
+            return redirect(cp_route('riffraff.index'))->with('riffraff_error', 'That submission has already been dealt with.');
         }
 
         $submission = YAML::parse((string) $manager->disk()->get($path));
@@ -105,7 +105,7 @@ class AltSpamController
         $form = Form::find($submission['form_slug'] ?? null);
 
         if (! $form) {
-            return redirect(cp_route('riffraff.index'))->with('error', 'That form no longer exists, so the submission could not be released.');
+            return redirect(cp_route('riffraff.index'))->with('riffraff_error', 'That form no longer exists, so the submission could not be released.');
         }
 
         (new Submission)->form($form)->data(collect($submission['data'] ?? []))->save();
@@ -126,12 +126,12 @@ class AltSpamController
         $summary = TemplateGuard::breakMustaches($report->summary);
 
         if ($report->reported) {
-            return redirect(cp_route('riffraff.index'))->with('success', 'Submission released. ' . $summary);
+            return redirect(cp_route('riffraff.index'))->with('riffraff_success', 'Submission released. ' . $summary);
         }
 
         return redirect(cp_route('riffraff.index'))
-            ->with('success', 'Submission released.')
-            ->with('warning', 'It could not be reported to RiffRaff as not spam. ' . $summary);
+            ->with('riffraff_success', 'Submission released.')
+            ->with('riffraff_warning', 'It could not be reported to RiffRaff as not spam. ' . $summary);
     }
 
     public function destroy(string $id): RedirectResponse
@@ -146,7 +146,7 @@ class AltSpamController
             $manager->disk()->delete($path);
         }
 
-        return redirect(cp_route('riffraff.index'))->with('success', 'Submission deleted.');
+        return redirect(cp_route('riffraff.index'))->with('riffraff_success', 'Submission deleted.');
     }
 
     public function destroyAll(): RedirectResponse
@@ -161,7 +161,7 @@ class AltSpamController
             }
         }
 
-        return redirect(cp_route('riffraff.index'))->with('success', 'All held submissions deleted.');
+        return redirect(cp_route('riffraff.index'))->with('riffraff_success', 'All held submissions deleted.');
     }
 
     /**

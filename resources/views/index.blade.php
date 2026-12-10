@@ -5,21 +5,21 @@
         $columnLabel = 'rr:md:hidden rr:block rr:text-xs rr:font-medium rr:uppercase rr:tracking-wider rr:text-gray-500 rr:mb-0.5';
     @endphp
     <div class="rr:pt-6 rr:pb-12">
-        @if (session('success'))
+        @if (session('riffraff_success'))
             <div role="status" class="rr:bg-green-50 rr:border rr:border-green-200 rr:text-green-800 rr:text-sm rr:rounded-md rr:px-4 rr:py-3 rr:mb-5">
-                {{ session('success') }}
+                {{ session('riffraff_success') }}
             </div>
         @endif
 
-        @if (session('warning'))
+        @if (session('riffraff_warning'))
             <div role="status" class="rr:bg-amber-50 rr:border rr:border-amber-200 rr:text-amber-900 rr:text-sm rr:rounded-md rr:px-4 rr:py-3 rr:mb-5">
-                <strong class="rr:font-semibold">Warning:</strong> {{ session('warning') }}
+                <strong class="rr:font-semibold">Warning:</strong> {{ session('riffraff_warning') }}
             </div>
         @endif
 
-        @if (session('error'))
+        @if (session('riffraff_error'))
             <div role="alert" class="rr:bg-red-50 rr:border rr:border-red-200 rr:text-red-800 rr:text-sm rr:rounded-md rr:px-4 rr:py-3 rr:mb-5">
-                <strong class="rr:font-semibold">Problem:</strong> {{ session('error') }}
+                <strong class="rr:font-semibold">Problem:</strong> {{ session('riffraff_error') }}
             </div>
         @endif
 
