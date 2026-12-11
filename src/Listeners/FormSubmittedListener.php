@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace AltDesign\RiffRaff\Listeners;
 
+use AltDesign\RiffRaff\Support\EvaluationRecord;
 use AltDesign\RiffRaff\Support\FormTiming;
 use AltDesign\RiffRaff\Support\RiffRaff;
+use AltDesign\RiffRaff\Support\SignInRefused;
+use AltDesign\RiffRaff\Support\SubmissionContent;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -35,21 +37,12 @@ class FormSubmittedListener
             return true;
         }
 
-        $formData = $event->submission->data()->all();
+        $contentData = SubmissionContent::fields(
+            $event->submission->data()->all(),
+            SubmissionContent::excludedFields($event->submission->form()->honeypot()),
+        );
 
-        $formData = array_filter($formData, fn ($item) => $item !== null);
-
-        $contentData = Arr::except($formData, $this->excludedFields($event));
-
-        $formDataString = array_reduce($contentData, function (string $carry, string|array $item): string {
-            if (is_array($item)) {
-                return $carry;
-            }
-
-            return $carry . ' ' . $item;
-        }, '');
-
-        $payload = ['content' => $formDataString];
+        $payload = ['content' => SubmissionContent::text($contentData)];
 
         if ($email = $this->resolveEmail($event, $contentData)) {
             $payload['email'] = $email;
@@ -68,6 +61,10 @@ class FormSubmittedListener
             $payload['seconds_to_submit'] = $secondsToSubmit;
         }
 
+        if ($ip = $this->senderIp()) {
+            $payload['ip'] = $ip;
+        }
+
         $response = $this->evaluate($token, $payload);
 
         if ($response === null || $response->failed()) {
@@ -78,6 +75,7 @@ class FormSubmittedListener
         $spamScore = $response->json('score');
         $threshold = $response->json('threshold');
         $reasons = $response->json('reasons', []);
+        $evaluationId = EvaluationRecord::fromResponse($response->json('evaluation_id'));
 
         if ($isSpam) {
             $manager = new Manager;
@@ -96,13 +94,33 @@ class FormSubmittedListener
                 'reasons' => $reasons,
                 'form_slug' => $event->submission->form()->handle(),
                 'is_spam' => $isSpam,
+                'evaluation_id' => $evaluationId,
                 'flagged_at' => now()->toIso8601String(),
             ]));
 
             return false;
         }
 
+        if ($evaluationId !== null) {
+            EvaluationRecord::remember($event->submission, $evaluationId);
+        }
+
         return true;
+    }
+
+    /**
+     * The sender's address as Laravel resolves it, which follows the trusted
+     * proxy settings of the site, or null when it is off or cannot be found.
+     */
+    private function senderIp(): ?string
+    {
+        if (! RiffRaff::sendsSenderIp()) {
+            return null;
+        }
+
+        $ip = request()->ip();
+
+        return is_string($ip) && filter_var($ip, FILTER_VALIDATE_IP) !== false ? $ip : null;
     }
 
     private function token(): ?string
@@ -111,6 +129,13 @@ class FormSubmittedListener
             $token = RiffRaff::token();
         } catch (ConnectionException $exception) {
             $this->reportUnreachable($exception);
+
+            return null;
+        } catch (SignInRefused $refusal) {
+            Log::warning('RiffRaff refused to sign in, so a form submission was let through unchecked', [
+                'status' => $refusal->status,
+                'message' => $refusal->getMessage(),
+            ]);
 
             return null;
         }
@@ -161,22 +186,6 @@ class FormSubmittedListener
         $fingerprint = sha1(serialize($event->submission->data()->all()));
 
         return ! Cache::add("riffraff-duplicate:{$formHandle}:{$fingerprint}", true, $window);
-    }
-
-    /**
-     * @return array<int, string>
-     */
-    private function excludedFields(FormSubmitted $event): array
-    {
-        $excluded = (array) config('alt-riffraff.excluded_content_fields', []);
-
-        $honeypot = $event->submission->form()->honeypot();
-
-        if (is_string($honeypot) && $honeypot !== '') {
-            $excluded[] = $honeypot;
-        }
-
-        return array_unique($excluded);
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AltDesign\RiffRaff;
 
+use AltDesign\RiffRaff\Actions\ReportAsSpam;
 use AltDesign\RiffRaff\Console\Commands\ConnectCommand;
 use AltDesign\RiffRaff\Console\Commands\StatusCommand;
 use AltDesign\RiffRaff\Listeners\FormSubmittedListener;
@@ -21,7 +22,11 @@ use Statamic\Statamic;
 class ServiceProvider extends AddonServiceProvider
 {
     protected $routes = [
-        'cp' => __DIR__.'/../routes/cp.php',
+        'cp' => __DIR__ . '/../routes/cp.php',
+    ];
+
+    protected $actions = [
+        ReportAsSpam::class,
     ];
 
     protected $commands = [
@@ -81,7 +86,7 @@ class ServiceProvider extends AddonServiceProvider
     private function setupPublishables(): void
     {
         $this->publishes([
-            __DIR__.'/../config/alt-riffraff.php' => config_path('alt-riffraff.php'),
+            __DIR__ . '/../config/alt-riffraff.php' => config_path('alt-riffraff.php'),
         ], 'alt-design/alt-riffraff');
 
         Statamic::afterInstalled(function ($command): void {

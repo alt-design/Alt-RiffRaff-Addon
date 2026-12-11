@@ -42,7 +42,7 @@
                     @endforeach
                 </ul>
             @else
-                <p class="rr:text-sm rr:text-gray-500">Riff-Raff did not record specific reasons for this submission.</p>
+                <p class="rr:text-sm rr:text-gray-500">RiffRaff did not record specific reasons for this submission.</p>
             @endif
         </div>
 
@@ -71,12 +71,16 @@
             </details>
         </div>
 
+        <p class="rr:text-sm rr:text-gray-600 rr:mb-3">
+            If this was a genuine enquiry, choose Not spam. It is released as a normal form submission and RiffRaff is told it got this one wrong.
+        </p>
+
         <div class="rr:flex rr:items-center rr:gap-3">
             <form method="POST" action="{{ cp_route('riffraff.store', ['id' => $submission['id']]) }}">
                 @csrf
                 <button type="submit"
-                        class="rr:inline-flex rr:items-center rr:px-4 rr:py-2 rr:text-sm rr:font-semibold rr:rounded-md rr:border rr:border-transparent rr:text-white rr:bg-green-600 rr:hover:bg-green-700">
-                    Release as genuine
+                        class="rr:inline-flex rr:items-center rr:px-4 rr:py-2 rr:text-sm rr:font-semibold rr:rounded-md rr:border rr:border-transparent rr:text-white rr:bg-green-700 rr:hover:bg-green-800">
+                    Not spam
                 </button>
             </form>
 

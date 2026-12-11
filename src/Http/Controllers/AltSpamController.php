@@ -4,7 +4,13 @@ declare(strict_types=1);
 
 namespace AltDesign\RiffRaff\Http\Controllers;
 
+use AltDesign\RiffRaff\Reports\Reporter;
+use AltDesign\RiffRaff\Reports\ReportResult;
+use AltDesign\RiffRaff\Reports\Verdict;
+use AltDesign\RiffRaff\Support\EvaluationRecord;
 use AltDesign\RiffRaff\Support\RiffRaff;
+use AltDesign\RiffRaff\Support\SignInRefused;
+use AltDesign\RiffRaff\Support\SubmissionContent;
 use AltDesign\RiffRaff\Support\TemplateGuard;
 use Carbon\Carbon;
 use Illuminate\Http\Client\ConnectionException;
@@ -17,13 +23,17 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Statamic\Facades\Form;
+use Statamic\Facades\User;
 use Statamic\Facades\YAML;
 use Statamic\Filesystem\Manager;
 use Statamic\Forms\Submission;
+use Statamic\Policies\FormSubmissionPolicy;
 
 class AltSpamController
 {
     private const STORAGE_PATH = 'content/riffraff';
+
+    private ?string $signInRefusal = null;
 
     public function index(Request $request): View
     {
@@ -45,6 +55,8 @@ class AltSpamController
             ? $filtered->sortByDesc(fn (array $item): int => $item['score_view']['diff'])
             : $filtered->sortByDesc('flagged_at_timestamp');
 
+        $usage = $this->fetchUsage();
+
         return view('alt-riffraff::index', [
             'submissions' => $sorted->values(),
             'totalCount' => $submissions->count(),
@@ -52,7 +64,9 @@ class AltSpamController
             'search' => $search,
             'formFilter' => $formFilter,
             'sort' => $sort,
-            'usageView' => $this->buildUsageView($this->fetchUsage()),
+            'usageView' => $this->buildUsageView($usage),
+            'passwordSignInWarning' => RiffRaff::passwordSignInWarning(),
+            'signInRefusal' => $this->signInRefusal,
         ]);
     }
 
@@ -64,6 +78,8 @@ class AltSpamController
         abort_unless($manager->disk()->exists($path), 404);
 
         $data = YAML::parse((string) $manager->disk()->get($path));
+        abort_unless($this->allows('view', (string) ($data['form_slug'] ?? '')), 403);
+
         $submission = $this->presentSubmission($data, $manager->disk()->lastModified($path));
 
         return view('alt-riffraff::show', [
@@ -80,21 +96,42 @@ class AltSpamController
         $path = self::STORAGE_PATH . '/' . $id . '.yaml';
 
         if (! $manager->disk()->exists($path)) {
-            return redirect(cp_route('riffraff.index'))->with('error', 'That submission has already been dealt with.');
+            return redirect(cp_route('riffraff.index'))->with('riffraff_error', 'That submission has already been dealt with.');
         }
 
         $submission = YAML::parse((string) $manager->disk()->get($path));
+        abort_unless($this->allows($this->releaseAbility(), (string) ($submission['form_slug'] ?? '')), 403);
+
         $form = Form::find($submission['form_slug'] ?? null);
 
         if (! $form) {
-            return redirect(cp_route('riffraff.index'))->with('error', 'That form no longer exists, so the submission could not be released.');
+            return redirect(cp_route('riffraff.index'))->with('riffraff_error', 'That form no longer exists, so the submission could not be released.');
         }
 
         (new Submission)->form($form)->data(collect($submission['data'] ?? []))->save();
 
         $manager->disk()->delete($path);
 
-        return redirect(cp_route('riffraff.index'))->with('success', 'Submission released.');
+        $report = Reporter::report(
+            Verdict::NotSpam,
+            EvaluationRecord::fromResponse($submission['evaluation_id'] ?? null),
+            SubmissionContent::build((array) ($submission['data'] ?? []), SubmissionContent::excludedFields($form->honeypot())),
+        );
+
+        return $this->releasedRedirect($report);
+    }
+
+    private function releasedRedirect(ReportResult $report): RedirectResponse
+    {
+        $summary = TemplateGuard::breakMustaches($report->summary);
+
+        if ($report->reported) {
+            return redirect(cp_route('riffraff.index'))->with('riffraff_success', 'Submission released. ' . $summary);
+        }
+
+        return redirect(cp_route('riffraff.index'))
+            ->with('riffraff_success', 'Submission released.')
+            ->with('riffraff_warning', 'It could not be reported to RiffRaff as not spam. ' . $summary);
     }
 
     public function destroy(string $id): RedirectResponse
@@ -103,10 +140,13 @@ class AltSpamController
         $path = self::STORAGE_PATH . '/' . $id . '.yaml';
 
         if ($manager->disk()->exists($path)) {
+            $data = YAML::parse((string) $manager->disk()->get($path));
+            abort_unless($this->allows('delete', (string) ($data['form_slug'] ?? '')), 403);
+
             $manager->disk()->delete($path);
         }
 
-        return redirect(cp_route('riffraff.index'))->with('success', 'Submission deleted.');
+        return redirect(cp_route('riffraff.index'))->with('riffraff_success', 'Submission deleted.');
     }
 
     public function destroyAll(): RedirectResponse
@@ -114,10 +154,45 @@ class AltSpamController
         $manager = new Manager;
 
         foreach ($manager->disk()->getFiles(self::STORAGE_PATH) as $path) {
-            $manager->disk()->delete($path);
+            $data = YAML::parse((string) $manager->disk()->get($path));
+
+            if ($this->allows('delete', (string) ($data['form_slug'] ?? ''))) {
+                $manager->disk()->delete($path);
+            }
         }
 
-        return redirect(cp_route('riffraff.index'))->with('success', 'All held submissions deleted.');
+        return redirect(cp_route('riffraff.index'))->with('riffraff_success', 'All held submissions deleted.');
+    }
+
+    /**
+     * Releasing puts the submission in the form's real list and sends its
+     * emails, which Statamic treats as marking it not spam. Releases of
+     * Statamic before that ability existed only have delete.
+     */
+    private function releaseAbility(): string
+    {
+        return method_exists(FormSubmissionPolicy::class, 'markAsNotSpam') ? 'markAsNotSpam' : 'delete';
+    }
+
+    /**
+     * Holding a submission does not widen what a user may do with it: each
+     * action needs the ability Statamic's own submission policy requires.
+     */
+    private function allows(string $ability, string $formSlug): bool
+    {
+        $user = User::current();
+
+        if ($user === null) {
+            return false;
+        }
+
+        if ($user->isSuper()) {
+            return true;
+        }
+
+        $form = Form::find($formSlug);
+
+        return $form !== null && $user->can($ability, $form->makeSubmission());
     }
 
     /**
@@ -131,11 +206,9 @@ class AltSpamController
 
         return $manager->disk()->getFiles(self::STORAGE_PATH)
             ->filter(fn (string $path): bool => Str::endsWith($path, '.yaml'))
-            ->map(function (string $path) use ($manager): array {
-                $data = YAML::parse((string) $manager->disk()->get($path));
-
-                return $this->presentSubmission($data, $manager->disk()->lastModified($path));
-            })
+            ->map(fn (string $path): array => [YAML::parse((string) $manager->disk()->get($path)), $manager->disk()->lastModified($path)])
+            ->filter(fn (array $held): bool => $this->allows('view', (string) ($held[0]['form_slug'] ?? '')))
+            ->map(fn (array $held): array => $this->presentSubmission($held[0], $held[1]))
             ->values();
     }
 
@@ -368,6 +441,10 @@ class AltSpamController
         try {
             $token = RiffRaff::token();
         } catch (ConnectionException) {
+            return null;
+        } catch (SignInRefused $refusal) {
+            $this->signInRefusal = TemplateGuard::breakMustaches($refusal->getMessage());
+
             return null;
         }
 

@@ -127,6 +127,98 @@ it('says when signing in fails', function () {
         ->and($output)->toContain('Signing in to RiffRaff failed');
 });
 
+it('shows the message RiffRaff gave when it refuses the sign in', function (int $status, string $message) {
+    config(['alt-riffraff.api_email' => 'site@example.test', 'alt-riffraff.api_password' => 'wrong']);
+    Http::fake([LOGIN_URL => Http::response(['message' => $message], $status)]);
+
+    [$exitCode, $output] = status();
+
+    expect($exitCode)->toBe(1)
+        ->and($output)->toContain('Signing in to RiffRaff failed: ' . $message)
+        ->and($output)->not->toContain('wrong');
+})->with([
+    'invalid credentials' => [401, 'Invalid credentials'],
+    'api access disabled' => [403, 'API access is disabled for this user'],
+    'two factor' => [403, 'This account uses two-factor authentication. Connect with a device approval or an API key instead.'],
+    'route retired' => [410, 'Signing in with an email and password has been retired. Run php please riffraff:connect instead.'],
+]);
+
+it('falls back to the status code when the sign in refusal has no message', function () {
+    config(['alt-riffraff.api_email' => 'site@example.test', 'alt-riffraff.api_password' => 'wrong']);
+    Http::fake([LOGIN_URL => Http::response('', 403)]);
+
+    [$exitCode, $output] = status();
+
+    expect($exitCode)->toBe(1)
+        ->and($output)->toContain('Signing in to RiffRaff failed: RiffRaff answered with HTTP status 403.');
+});
+
+it('says RiffRaff could not be reached when sign in meets a server error or rate limit', function (int $status) {
+    config(['alt-riffraff.api_email' => 'site@example.test', 'alt-riffraff.api_password' => 'secret-password']);
+    Http::fake([LOGIN_URL => Http::response(['message' => 'Server Error'], $status)]);
+
+    [$exitCode, $output] = status();
+
+    expect($exitCode)->toBe(1)
+        ->and($output)->toContain('Could not reach RiffRaff')
+        ->and($output)->not->toContain('Signing in to RiffRaff failed');
+})->with([500, 503, 429]);
+
+it('prints a message from RiffRaff without letting it format the console', function () {
+    config(['alt-riffraff.api_email' => 'site@example.test', 'alt-riffraff.api_password' => 'wrong']);
+    Http::fake([LOGIN_URL => Http::response(['message' => '<fg=red>Retired</>'], 410)]);
+
+    [, $output] = status();
+
+    expect($output)->toContain('<fg=red>Retired</>');
+});
+
+it('warns that an email and password are deprecated and points to riffraff:connect', function () {
+    config(['alt-riffraff.api_email' => 'site@example.test', 'alt-riffraff.api_password' => 'secret-password']);
+    Http::fake([
+        LOGIN_URL => Http::response(['data' => '9|from-login'], 200),
+        USAGE_URL => Http::response(usageReply()),
+    ]);
+
+    [$exitCode, $output] = status();
+
+    expect($exitCode)->toBe(0)
+        ->and($output)->toContain('is deprecated')
+        ->and($output)->toContain('php please riffraff:connect')
+        ->and($output)->not->toContain('secret-password');
+});
+
+it('warns about an email and password that are set alongside a key', function () {
+    config([
+        'alt-riffraff.api_key' => '17|environment-key',
+        'alt-riffraff.api_email' => 'site@example.test',
+        'alt-riffraff.api_password' => 'secret-password',
+    ]);
+    Http::fake([USAGE_URL => Http::response(usageReply())]);
+
+    [, $output] = status();
+
+    expect($output)->toContain('is deprecated');
+});
+
+it('does not warn about sign in when a key is used on its own', function () {
+    config(['alt-riffraff.api_key' => '17|environment-key']);
+    Http::fake([USAGE_URL => Http::response(usageReply())]);
+
+    [, $output] = status();
+
+    expect($output)->not->toContain('is deprecated');
+});
+
+it('does not warn when only one of the email and password is set', function () {
+    config(['alt-riffraff.api_key' => '17|environment-key', 'alt-riffraff.api_email' => 'site@example.test']);
+    Http::fake([USAGE_URL => Http::response(usageReply())]);
+
+    [, $output] = status();
+
+    expect($output)->not->toContain('is deprecated');
+});
+
 it('says when RiffRaff does not accept the key', function () {
     config(['alt-riffraff.api_key' => '17|revoked-key']);
     Http::fake([USAGE_URL => Http::response(['message' => 'Unauthenticated.'], 401)]);

@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
 use Statamic\Facades\Form;
 use Statamic\Facades\User;
 use Statamic\Facades\YAML;
@@ -130,6 +132,140 @@ it('releases a submission and removes it from storage', function () {
         ->assertRedirect(cp_route('riffraff.index'));
 
     expect(File::exists(base_path('content/riffraff/to-release.yaml')))->toBeFalse();
+});
+
+describe('releasing a held submission', function () {
+    beforeEach(function () {
+        config([
+            'alt-riffraff.api_base_url' => 'https://api.riff-raff.test',
+            'alt-riffraff.api_key' => '17|abc123',
+            'alt-riffraff.excluded_content_fields' => ['page_uri', 'honeypot'],
+        ]);
+    });
+
+    it('reports it to RiffRaff as not spam, with the evaluation id and the content that was scored', function () {
+        Http::fake(['https://api.riff-raff.test/api/report' => Http::response(['evaluation' => 'recorded', 'shared_learning' => 'removed'])]);
+        storeHeldSubmission('to-report', [
+            'data' => ['name' => 'Jane', 'message' => 'Do you deliver to Derby?', 'page_uri' => '/contact'],
+            'evaluation_id' => 4821,
+        ]);
+
+        $this->actingAs($this->user)
+            ->post(cp_route('riffraff.store', ['id' => 'to-report']))
+            ->assertRedirect(cp_route('riffraff.index'))
+            ->assertSessionHas('riffraff_success', 'Submission released. RiffRaff has recorded your report. The message was removed from shared learning.')
+            ->assertSessionMissing('riffraff_warning')
+            ->assertSessionMissing('success')
+            ->assertSessionMissing('error');
+
+        Http::assertSent(fn (Request $request): bool => $request->url() === 'https://api.riff-raff.test/api/report'
+            && $request->data() === [
+                'type' => 'not_spam',
+                'evaluation_id' => 4821,
+                'content' => ' Jane Do you deliver to Derby?',
+            ]);
+        expect(File::exists(base_path('content/riffraff/to-report.yaml')))->toBeFalse();
+    });
+
+    it('reports one held before the id was kept with its content alone', function () {
+        Http::fake(['https://api.riff-raff.test/api/report' => Http::response(['evaluation' => null, 'shared_learning' => 'removed'])]);
+        storeHeldSubmission('older-hold');
+
+        $this->actingAs($this->user)
+            ->post(cp_route('riffraff.store', ['id' => 'older-hold']))
+            ->assertSessionHas('riffraff_success', 'Submission released. The message was removed from shared learning.');
+
+        Http::assertSent(fn (Request $request): bool => $request->data() === ['type' => 'not_spam', 'content' => ' Buy cheap watches now']);
+    });
+
+    it('says when RiffRaff had already been told', function () {
+        Http::fake(['https://api.riff-raff.test/api/report' => Http::response(['evaluation' => 'already_reported', 'shared_learning' => 'no_content'])]);
+        storeHeldSubmission('repeat', ['evaluation_id' => 7]);
+
+        $this->actingAs($this->user)
+            ->post(cp_route('riffraff.store', ['id' => 'repeat']))
+            ->assertSessionHas('riffraff_success', 'Submission released. This had already been reported. No message was sent, so shared learning was not changed.');
+    });
+
+    it('still releases the submission when RiffRaff does not know the evaluation id', function () {
+        Http::fake(['https://api.riff-raff.test/api/report' => Http::response(['message' => 'Not found'], 404)]);
+        storeHeldSubmission('unknown-id', ['evaluation_id' => 999]);
+
+        $this->actingAs($this->user)
+            ->post(cp_route('riffraff.store', ['id' => 'unknown-id']))
+            ->assertRedirect(cp_route('riffraff.index'))
+            ->assertSessionHas('riffraff_success', 'Submission released.')
+            ->assertSessionHas('riffraff_warning', fn (string $message): bool => str_starts_with($message, 'It could not be reported to RiffRaff as not spam.')
+                && str_contains($message, 'RiffRaff could not find the check this submission came from'));
+
+        expect(File::exists(base_path('content/riffraff/unknown-id.yaml')))->toBeFalse();
+    });
+
+    it('still releases the submission when RiffRaff cannot be reached', function () {
+        Http::fake(['https://api.riff-raff.test/api/report' => Http::failedConnection()]);
+        storeHeldSubmission('unreachable', ['evaluation_id' => 7]);
+
+        $this->actingAs($this->user)
+            ->post(cp_route('riffraff.store', ['id' => 'unreachable']))
+            ->assertSessionHas('riffraff_success', 'Submission released.')
+            ->assertSessionHas('riffraff_warning', fn (string $message): bool => str_contains($message, 'RiffRaff could not be reached'));
+
+        expect(File::exists(base_path('content/riffraff/unreachable.yaml')))->toBeFalse();
+    });
+
+    it('still releases the submission when RiffRaff rate limits the report', function () {
+        Http::fake(['https://api.riff-raff.test/api/report' => Http::response([], 429)]);
+        storeHeldSubmission('limited', ['evaluation_id' => 7]);
+
+        $this->actingAs($this->user)
+            ->post(cp_route('riffraff.store', ['id' => 'limited']))
+            ->assertSessionHas('riffraff_warning', fn (string $message): bool => str_contains($message, '30 a minute'));
+
+        expect(File::exists(base_path('content/riffraff/limited.yaml')))->toBeFalse();
+    });
+
+    it('still releases the submission when the site is not connected, without contacting RiffRaff', function () {
+        config(['alt-riffraff.api_key' => '']);
+        Http::fake();
+        storeHeldSubmission('not-connected');
+
+        $this->actingAs($this->user)
+            ->post(cp_route('riffraff.store', ['id' => 'not-connected']))
+            ->assertSessionHas('riffraff_success', 'Submission released.')
+            ->assertSessionHas('riffraff_warning', fn (string $message): bool => str_contains($message, 'php please riffraff:connect'));
+
+        Http::assertNothingSent();
+        expect(File::exists(base_path('content/riffraff/not-connected.yaml')))->toBeFalse();
+    });
+
+    it('does not report anything when the submission cannot be released', function () {
+        Http::fake();
+        storeHeldSubmission('orphaned', ['form_slug' => 'ghost-form', 'evaluation_id' => 7]);
+
+        $this->actingAs($this->user)
+            ->post(cp_route('riffraff.store', ['id' => 'orphaned']));
+
+        Http::assertNothingSent();
+    });
+
+    it('shows the report outcome and a warning on the list page', function () {
+        Http::fake(['https://api.riff-raff.test/api/report' => Http::response(['message' => 'Not found'], 404)]);
+        storeHeldSubmission('shown', ['evaluation_id' => 999]);
+
+        $this->actingAs($this->user)
+            ->followingRedirects()
+            ->post(cp_route('riffraff.store', ['id' => 'shown']))
+            ->assertOk()
+            ->assertSee('Submission released.')
+            ->assertSee('It could not be reported to RiffRaff as not spam.');
+    });
+});
+
+it('offers Not spam on the list and review pages', function () {
+    storeHeldSubmission('buttons');
+
+    $this->actingAs($this->user)->get(cp_route('riffraff.index'))->assertOk()->assertSee('Not spam');
+    $this->actingAs($this->user)->get(cp_route('riffraff.show', ['id' => 'buttons']))->assertOk()->assertSee('Not spam');
 });
 
 it('deletes a single held submission', function () {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AltDesign\RiffRaff\Http\Controllers\AltSpamController;
 use AltDesign\RiffRaff\Support\RiffRaff;
+use AltDesign\RiffRaff\Support\SignInRefused;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
@@ -159,6 +160,158 @@ it('gives the usage request a timeout', function () {
     invokeFetchUsage();
 
     expect($timeouts)->toBe([RiffRaff::TIMEOUT_SECONDS]);
+});
+
+it('throws RiffRaff\'s own message when the sign in is refused', function (int $status, string $message) {
+    config([
+        'alt-riffraff.api_email' => 'me@example.test',
+        'alt-riffraff.api_password' => 'secret',
+    ]);
+
+    Http::fake([
+        'https://api.riff-raff.test/api/login' => Http::response(['message' => $message], $status),
+    ]);
+
+    try {
+        RiffRaff::token();
+    } catch (SignInRefused $refusal) {
+        expect($refusal->status)->toBe($status)
+            ->and($refusal->getMessage())->toBe($message);
+
+        return;
+    }
+
+    $this->fail('The refused sign in did not throw.');
+})->with([
+    [401, 'Invalid credentials'],
+    [403, 'API access is disabled for this user'],
+    [410, 'Signing in with an email and password has been retired.'],
+]);
+
+it('limits the length of a refusal message', function () {
+    config([
+        'alt-riffraff.api_email' => 'me@example.test',
+        'alt-riffraff.api_password' => 'secret',
+    ]);
+
+    Http::fake([
+        'https://api.riff-raff.test/api/login' => Http::response(['message' => str_repeat('a', 5000)], 403),
+    ]);
+
+    try {
+        RiffRaff::token();
+    } catch (SignInRefused $refusal) {
+        expect($refusal->getMessage())->toBe(str_repeat('a', 300) . '...');
+
+        return;
+    }
+
+    $this->fail('The refused sign in did not throw.');
+});
+
+it('names the status when a refused sign in carries no message', function (int $status) {
+    config([
+        'alt-riffraff.api_email' => 'me@example.test',
+        'alt-riffraff.api_password' => 'secret',
+    ]);
+
+    Http::fake([
+        'https://api.riff-raff.test/api/login' => Http::response('<html>Gone</html>', $status),
+    ]);
+
+    expect(fn () => RiffRaff::token())
+        ->toThrow(SignInRefused::class, 'RiffRaff answered with HTTP status ' . $status . '.');
+})->with([401, 403, 410]);
+
+it('treats a server error or rate limit on sign in as unreachable, not a refusal', function (int $status, array $body) {
+    config([
+        'alt-riffraff.api_email' => 'me@example.test',
+        'alt-riffraff.api_password' => 'secret',
+    ]);
+
+    Http::fake([
+        'https://api.riff-raff.test/api/login' => Http::response($body, $status),
+    ]);
+
+    expect(fn () => RiffRaff::token())->toThrow(ConnectionException::class);
+})->with([
+    'bad gateway' => [502, []],
+    'server error with a message' => [500, ['message' => 'Server Error']],
+    'rate limited' => [429, ['message' => 'Too Many Attempts.']],
+]);
+
+it('treats a client error with a message as a refusal', function () {
+    config([
+        'alt-riffraff.api_email' => 'me@example.test',
+        'alt-riffraff.api_password' => 'secret',
+    ]);
+
+    Http::fake([
+        'https://api.riff-raff.test/api/login' => Http::response(['message' => 'The email field is required.'], 422),
+    ]);
+
+    expect(fn () => RiffRaff::token())->toThrow(SignInRefused::class, 'The email field is required.');
+});
+
+it('returns null usage when the sign in is refused', function () {
+    config([
+        'alt-riffraff.api_email' => 'me@example.test',
+        'alt-riffraff.api_password' => 'secret',
+    ]);
+
+    Http::fake([
+        'https://api.riff-raff.test/api/login' => Http::response(['message' => 'Invalid credentials'], 401),
+    ]);
+
+    expect(invokeFetchUsage())->toBeNull();
+});
+
+it('shows the sign in refusal on the held submissions page', function () {
+    config([
+        'alt-riffraff.api_email' => 'me@example.test',
+        'alt-riffraff.api_password' => 'secret',
+    ]);
+
+    Http::fake([
+        'https://api.riff-raff.test/api/login' => Http::response(['message' => 'API access is disabled for this user'], 403),
+    ]);
+
+    $this->actingAs(User::make()->makeSuper()->save())
+        ->get(cp_route('riffraff.index'))
+        ->assertOk()
+        ->assertSee('RiffRaff refused to sign this site in')
+        ->assertSee('API access is disabled for this user');
+});
+
+it('shows the deprecation warning on the held submissions page while an email and password are set', function () {
+    config([
+        'alt-riffraff.api_email' => 'me@example.test',
+        'alt-riffraff.api_password' => 'secret',
+    ]);
+
+    Http::fake([
+        'https://api.riff-raff.test/api/login' => Http::response(['data' => '9|fromlogin'], 200),
+        'https://api.riff-raff.test/api/usage' => Http::response(['used' => 1]),
+    ]);
+
+    $this->actingAs(User::make()->makeSuper()->save())
+        ->get(cp_route('riffraff.index'))
+        ->assertOk()
+        ->assertSee('is deprecated', false)
+        ->assertSee('php please riffraff:connect', false)
+        ->assertDontSee('secret');
+});
+
+it('shows no warning on the held submissions page when a key is used', function () {
+    config(['alt-riffraff.api_key' => '17|abc123']);
+
+    Http::fake(['https://api.riff-raff.test/api/usage' => Http::response(['used' => 1])]);
+
+    $this->actingAs(User::make()->makeSuper()->save())
+        ->get(cp_route('riffraff.index'))
+        ->assertOk()
+        ->assertDontSee('is deprecated', false)
+        ->assertDontSee('refused to sign this site in');
 });
 
 it('still renders the held submissions page when RiffRaff cannot be reached', function () {

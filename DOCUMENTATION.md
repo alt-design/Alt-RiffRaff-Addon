@@ -37,9 +37,10 @@ Configuration lives in `config/alt-riffraff.php` and is driven by the following 
 | Variable | Required | Description |
 | --- | --- | --- |
 | `ALT_RIFFRAFF_API_KEY` | Recommended | Your RiffRaff API key. This is the preferred way to authenticate and, if set, takes priority over `ALT_RIFFRAFF_EMAIL` / `ALT_RIFFRAFF_PASSWORD`. |
-| `ALT_RIFFRAFF_EMAIL` | Only if not using an API key | The email address of your RiffRaff account. Used to log in and obtain a token on each request when no API key is set. |
-| `ALT_RIFFRAFF_PASSWORD` | Only if not using an API key | The password for the RiffRaff account above. |
+| `ALT_RIFFRAFF_EMAIL` | Deprecated | The email address of your RiffRaff account. Used to log in and obtain a token on each request when no API key is set. Connect with [`riffraff:connect`](#connecting-a-site) instead. |
+| `ALT_RIFFRAFF_PASSWORD` | Deprecated | The password for the RiffRaff account above. Connect with [`riffraff:connect`](#connecting-a-site) instead. |
 | `ALT_RIFFRAFF_BASE_URL` | No | Overrides the RiffRaff API base URL. Defaults to `https://api.riff-raff.dev`. Only needed for self-hosted or non-standard installations. |
+| `ALT_RIFFRAFF_SEND_IP` | No | Set to `true` to send the IP address of whoever submits a form to RiffRaff with each check. Off by default, and off after upgrading. An IP address is personal data, so your privacy notice needs to mention it before you turn this on. See [Sending the sender's IP address](#sending-the-senders-ip-address). |
 | `ALT_RIFFRAFF_DUPLICATE_WINDOW` | No | How many seconds an identical submission to the same form is treated as a duplicate and dropped. Defaults to `60`. Set it to `0` to turn duplicate checking off. See [Duplicate submissions](#duplicate-submissions). |
 
 ### Authentication
@@ -48,9 +49,13 @@ An API key is the preferred method of authentication. The addon looks for one in
 
 1. `ALT_RIFFRAFF_API_KEY` in the environment. When it is set, it always wins.
 2. The key saved in the addon settings, by `php please riffraff:connect` (see [Connecting a site](#connecting-a-site)) or in the control panel under the addon's settings. This needs Statamic 6.
-3. `ALT_RIFFRAFF_EMAIL` and `ALT_RIFFRAFF_PASSWORD`: the addon logs in against the RiffRaff API on each request to obtain a token. This is kept for sites configured before API key support was added; new installs should use an API key.
+3. `ALT_RIFFRAFF_EMAIL` and `ALT_RIFFRAFF_PASSWORD` (deprecated): the addon logs in against the RiffRaff API on each form submission to obtain a token. This is kept for sites configured before API key support was added, and RiffRaff is retiring it. Run `php please riffraff:connect "Site name"` to connect the site with an approved code, then remove both variables.
+
+While an email and password are configured, the held submissions page in the control panel and `php please riffraff:status` show a warning that points to `riffraff:connect`.
 
 If none of these is configured, spam checking is skipped and all submissions are allowed through as normal.
+
+If RiffRaff refuses the email and password, the submission is let through unchecked. `php please riffraff:status` and the held submissions page show the reason RiffRaff gave, such as invalid credentials, API access being disabled for the account, or an account that needs device approval or a key. Each refused submission also logs a warning, `RiffRaff refused to sign in, so a form submission was let through unchecked`, with the status and RiffRaff's message but not the password.
 
 If RiffRaff answers with an error, cannot be reached, or does not answer within 10 seconds, the submission is let through unchecked rather than lost. A connection failure or timeout is logged as a warning, `RiffRaff could not be reached, so a form submission was let through unchecked`, without the submission's content.
 
@@ -111,7 +116,7 @@ The git and zero downtime checks only apply when addon settings are stored as fi
 php please riffraff:status
 ```
 
-This reports where the key comes from (the environment, the addon settings, or the email and password login), whether RiffRaff accepts it, and the site, plan and usage it belongs to. It warns when a saved key is being ignored because `ALT_RIFFRAFF_API_KEY` is set. It never prints the key, and exits with an error when the site is not connected or the key does not work.
+This reports where the key comes from (the environment, the addon settings, or the email and password login), whether RiffRaff accepts it, and the site, plan and usage it belongs to. It warns when a saved key is being ignored because `ALT_RIFFRAFF_API_KEY` is set, and when the deprecated email and password are configured. When RiffRaff refuses the sign in, it shows RiffRaff's own reason. It never prints the key, and exits with an error when the site is not connected or the key does not work.
 
 ### Excluding fields from the content sent to RiffRaff
 
@@ -127,6 +132,14 @@ Every submitted field is concatenated into a single block of content and sent to
 ```
 
 Add the handle of any field you don't want included, for example internal tracking fields, hidden metadata, or anything that shouldn't leave the site. The form's configured honeypot field is always excluded automatically, in addition to anything listed here.
+
+### Sending the sender's IP address
+
+RiffRaff can use the IP address of whoever submitted the form to help spot spam. The addon does not send it unless you turn it on, either with `ALT_RIFFRAFF_SEND_IP=true` in the environment or with the **Send the sender's IP address** switch in the addon's settings in the control panel (Statamic 6). The environment variable wins when both are set. A site that upgrades from an earlier release, or that has a published config file without the `send_ip` entry, keeps sending nothing.
+
+**An IP address is personal data.** Before you turn this on, make sure the site's privacy notice says that the IP address of anyone who submits a form is sent to RiffRaff to help detect spam.
+
+The address is the one Laravel reports for the request, `$request->ip()`. Behind a load balancer or a proxy such as Cloudflare, that is the visitor's address only when the site's trusted proxies are set up (`bootstrap/app.php`, `trustProxies`); otherwise it is the proxy's. RiffRaff ignores private addresses, Cloudflare's own addresses and the address of the calling server. Before you turn this on, check that `request()->ip()` shows the visitor and not the proxy: submit a form while logging `request()->ip()`, or look at the address Statamic records. When no address can be found, nothing is sent. The address goes in the body of the request to RiffRaff, never in the URL or a header, and a RiffRaff API that does not support it ignores it.
 
 ## Submission timing
 
@@ -188,7 +201,7 @@ A site has a `contact` form with `name`, `email` and `message` fields, rendered 
 {{ /form:contact }}
 ```
 
-No template changes are needed. A visitor posts a message containing spam phrases and links. RiffRaff scores it over the threshold, so the addon stops it being saved as a form submission, no notification email is sent, and the visitor still sees the normal success message. The submission appears under **Alt Tools → Spam → RiffRaff** with its score and the reasons, for example `Spam phrases detected`. If it was a genuine enquiry, **Release** saves it as an ordinary form submission.
+No template changes are needed. A visitor posts a message containing spam phrases and links. RiffRaff scores it over the threshold, so the addon stops it being saved as a form submission, no notification email is sent, and the visitor still sees the normal success message. The submission appears under **Alt Tools → Spam → RiffRaff** with its score and the reasons, for example `Spam phrases detected`. If it was a genuine enquiry, **Not spam** saves it as an ordinary form submission and tells RiffRaff it got it wrong.
 
 ## How held submissions work
 
@@ -209,7 +222,19 @@ Each entry shows a preview of the submission along with its spam score and the r
 
 ### Releasing a false positive
 
-Open a held submission from the RiffRaff listing and use **Release**. This saves the submission as a normal Statamic form submission, exactly as if RiffRaff had not flagged it, and removes it from the held queue.
+Use **Not spam**, on the RiffRaff listing or when you open a held submission. This saves the submission as a normal Statamic form submission, exactly as if RiffRaff had not flagged it, removes it from the held queue, and tells RiffRaff it got this one wrong.
+
+The page then says what RiffRaff did with the report: it recorded it, it had already been told, or it already agreed. It also says what happened to the message in shared learning, RiffRaff's list of messages your team has marked as spam: removed, already absent, not kept because shared learning is off for your team, and so on. The release does not depend on the report. If RiffRaff cannot be reached, does not recognise the check, or is limiting reports (30 a minute), the submission is still released and the page shows a warning with the reason.
+
+A submission held before RiffRaff began returning an evaluation id is reported by its text alone. The text sent is the same text that was scored, built from the submission with the same excluded fields.
+
+### Reporting spam that got through
+
+When RiffRaff lets a spam submission through, open the form's submissions list in the control panel, select it and run **Report to RiffRaff as spam**. It needs the **View RiffRaff** permission. The same wording is shown afterwards, and more than one submission can be selected, up to RiffRaff's limit of 30 reports a minute.
+
+For each submission the addon keeps the evaluation id RiffRaff returned when it scored it, so RiffRaff can link the report to that check. The id is stored with the submission under a key starting with an underscore, which Statamic keeps apart from the form's fields, so it is not shown in the control panel and does not appear in form emails. Statamic began keeping such keys apart in 6.44.0. On an earlier release, including every 5.x release up to 5.74, the id is not stored, so that it never shows in the control panel or in emails, and the report goes by the submission's text alone, as it does for a submission that arrived before this feature. A site using the Statamic Eloquent driver stores the id in the submission's data column alongside its fields, and whether it is kept apart on reload depends on the Statamic release.
+
+Reporting does not delete the submission or mark it as spam in Statamic. Do that separately if you want to.
 
 ### Deleting held submissions
 
@@ -219,8 +244,9 @@ A held submission can be deleted individually from its listing, or all held subm
 
 The addon only sends data to the RiffRaff API (`ALT_RIFFRAFF_BASE_URL`, `https://api.riff-raff.dev` by default) over HTTPS, and only in these cases:
 
-- **On every form submission** (unless spam checking is skipped due to missing credentials): the concatenated content of all submitted fields except those in `excluded_content_fields` and the form's honeypot field, plus, if they can be identified from the submission, the sender's email address and a subject line, and when the form carried a valid signed timestamp, the number of seconds between the form loading and being submitted.
-- **When authenticating with email and password** (only if no API key is configured): the configured `ALT_RIFFRAFF_EMAIL` and `ALT_RIFFRAFF_PASSWORD` are sent to the RiffRaff login endpoint to obtain a token.
+- **On every form submission** (unless spam checking is skipped due to missing credentials): the concatenated content of all submitted fields except those in `excluded_content_fields` and the form's honeypot field, plus, if they can be identified from the submission, the sender's email address and a subject line, when the form carried a valid signed timestamp, the number of seconds between the form loading and being submitted, and, only if you have turned on `ALT_RIFFRAFF_SEND_IP` or the matching setting, the sender's IP address.
+- **When authenticating with email and password** (deprecated, and only if no API key is configured): the configured `ALT_RIFFRAFF_EMAIL` and `ALT_RIFFRAFF_PASSWORD` are sent to the RiffRaff login endpoint to obtain a token.
+- **When you report a wrong verdict** with **Not spam** or **Report to RiffRaff as spam**: whether it was spam or not, the evaluation id if there is one, and the text of the submission, built the same way as for scoring. If your team has shared learning turned on, RiffRaff keeps or removes the text accordingly; otherwise it discards it.
 - **When viewing the RiffRaff control panel page**: a request is made to RiffRaff's usage endpoint to display how much of your plan's quota has been used. No site or submission data is sent with this request. If RiffRaff cannot be reached, the page still loads and the usage panel is left out.
 - **When running `riffraff:connect`**: the site name you give it, then a code RiffRaff issued, every few seconds until the request is approved, denied or expires.
 - **When running `riffraff:status`**: the same usage request as the control panel page.
