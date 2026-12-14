@@ -67,7 +67,7 @@ class FormSubmittedListener
 
         $response = $this->evaluate($token, $payload);
 
-        if ($response === null || $response->failed()) {
+        if (! $response instanceof Response || $response->failed()) {
             return true;
         }
 

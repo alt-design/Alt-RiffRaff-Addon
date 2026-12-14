@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Http;
 
 const REPORT_URL = 'https://api.riff-raff.test/api/report';
 
-beforeEach(function () {
+beforeEach(function (): void {
     config([
         'alt-riffraff.api_base_url' => 'https://api.riff-raff.test',
         'alt-riffraff.api_authentication_path' => '/api/login',
@@ -19,7 +19,7 @@ beforeEach(function () {
     ]);
 });
 
-it('reports a verdict with the evaluation id and the content, as JSON with the bearer token', function (Verdict $verdict) {
+it('reports a verdict with the evaluation id and the content, as JSON with the bearer token', function (Verdict $verdict): void {
     Http::fake([REPORT_URL => Http::response(['evaluation' => 'recorded', 'shared_learning' => 'stored'])]);
 
     Reporter::report($verdict, 42, ' Buy cheap watches now');
@@ -38,7 +38,7 @@ it('reports a verdict with the evaluation id and the content, as JSON with the b
     'not spam' => [Verdict::NotSpam],
 ]);
 
-it('reports with the content alone when there is no evaluation id', function () {
+it('reports with the content alone when there is no evaluation id', function (): void {
     Http::fake([REPORT_URL => Http::response(['evaluation' => null, 'shared_learning' => 'stored'])]);
 
     $result = Reporter::report(Verdict::Spam, null, 'Buy cheap watches now');
@@ -48,7 +48,7 @@ it('reports with the content alone when there is no evaluation id', function () 
         ->and($result->summary)->toBe('The message was added to shared learning.');
 });
 
-it('reports with the id alone when the submission has no text', function () {
+it('reports with the id alone when the submission has no text', function (): void {
     Http::fake([REPORT_URL => Http::response(['evaluation' => 'recorded', 'shared_learning' => 'no_content'])]);
 
     Reporter::report(Verdict::NotSpam, 9, '   ');
@@ -56,7 +56,7 @@ it('reports with the id alone when the submission has no text', function () {
     Http::assertSent(fn (Request $request): bool => $request->data() === ['type' => 'not_spam', 'evaluation_id' => 9]);
 });
 
-it('sends nothing when there is neither an id nor any text', function () {
+it('sends nothing when there is neither an id nor any text', function (): void {
     Http::fake();
 
     $result = Reporter::report(Verdict::Spam, null, '  ');
@@ -66,7 +66,7 @@ it('sends nothing when there is neither an id nor any text', function () {
         ->and($result->summary)->toContain('nothing to report');
 });
 
-it('cuts the content to the 20000 characters RiffRaff accepts', function () {
+it('cuts the content to the 20000 characters RiffRaff accepts', function (): void {
     Http::fake([REPORT_URL => Http::response(['evaluation' => 'recorded', 'shared_learning' => 'stored'])]);
 
     Reporter::report(Verdict::Spam, 1, str_repeat('é', 25000));
@@ -74,7 +74,7 @@ it('cuts the content to the 20000 characters RiffRaff accepts', function () {
     Http::assertSent(fn (Request $request): bool => mb_strlen($request['content']) === 20000);
 });
 
-it('keeps the sender out of the URL and headers', function () {
+it('keeps the sender out of the URL and headers', function (): void {
     Http::fake([REPORT_URL => Http::response(['evaluation' => 'recorded', 'shared_learning' => 'stored'])]);
 
     Reporter::report(Verdict::Spam, 1, 'jane@example.com wrote this');
@@ -83,7 +83,7 @@ it('keeps the sender out of the URL and headers', function () {
         && collect($request->headers())->flatten()->every(fn (string $value): bool => ! str_contains($value, 'jane')));
 });
 
-it('puts the outcome in plain words', function (?string $evaluation, string $sharedLearning, string $expected) {
+it('puts the outcome in plain words', function (?string $evaluation, string $sharedLearning, string $expected): void {
     Http::fake([REPORT_URL => Http::response(['evaluation' => $evaluation, 'shared_learning' => $sharedLearning])]);
 
     $result = Reporter::report(Verdict::Spam, 3, 'Some message');
@@ -102,7 +102,7 @@ it('puts the outcome in plain words', function (?string $evaluation, string $sha
     'no evaluation' => [null, 'stored', 'The message was added to shared learning.'],
 ]);
 
-it('accepts a reply it does not recognise without repeating it', function () {
+it('accepts a reply it does not recognise without repeating it', function (): void {
     Http::fake([REPORT_URL => Http::response(['evaluation' => 'something_new', 'shared_learning' => ['unexpected']])]);
 
     $result = Reporter::report(Verdict::Spam, 3, 'Some message');
@@ -111,7 +111,7 @@ it('accepts a reply it does not recognise without repeating it', function () {
         ->and($result->summary)->toBe('RiffRaff accepted the report.');
 });
 
-it('says when RiffRaff does not know the evaluation id', function () {
+it('says when RiffRaff does not know the evaluation id', function (): void {
     Http::fake([REPORT_URL => Http::response(['message' => 'Not found'], 404)]);
 
     $result = Reporter::report(Verdict::Spam, 999, 'Some message');
@@ -120,7 +120,7 @@ it('says when RiffRaff does not know the evaluation id', function () {
         ->and($result->summary)->toBe('RiffRaff could not find the check this submission came from, so nothing was recorded. It may belong to another team.');
 });
 
-it('explains each refusal', function (int $status, array $body, string $expected) {
+it('explains each refusal', function (int $status, array $body, string $expected): void {
     Http::fake([REPORT_URL => Http::response($body, $status)]);
 
     $result = Reporter::report(Verdict::Spam, 3, 'Some message');
@@ -134,7 +134,7 @@ it('explains each refusal', function (int $status, array $body, string $expected
     'server error' => [500, [], 'RiffRaff answered with HTTP status 500.'],
 ]);
 
-it('says when RiffRaff cannot be reached', function () {
+it('says when RiffRaff cannot be reached', function (): void {
     Http::fake([REPORT_URL => Http::failedConnection()]);
 
     $result = Reporter::report(Verdict::Spam, 3, 'Some message');
@@ -143,7 +143,7 @@ it('says when RiffRaff cannot be reached', function () {
         ->and($result->summary)->toBe('RiffRaff could not be reached, so the report was not sent. Try again in a moment.');
 });
 
-it('says when the site is not connected, without contacting RiffRaff', function () {
+it('says when the site is not connected, without contacting RiffRaff', function (): void {
     config(['alt-riffraff.api_key' => '']);
     Http::fake();
 
@@ -154,7 +154,7 @@ it('says when the site is not connected, without contacting RiffRaff', function 
         ->and($result->summary)->toContain('php please riffraff:connect');
 });
 
-it('shows RiffRaff\'s message when signing in is refused', function () {
+it('shows RiffRaff\'s message when signing in is refused', function (): void {
     config(['alt-riffraff.api_key' => '', 'alt-riffraff.api_email' => 'site@example.test', 'alt-riffraff.api_password' => 'secret-password']);
     Http::fake(['https://api.riff-raff.test/api/login' => Http::response(['message' => 'Signing in with an email and password has been retired.'], 410)]);
 
@@ -165,7 +165,7 @@ it('shows RiffRaff\'s message when signing in is refused', function () {
     Http::assertNotSent(fn (Request $request): bool => $request->url() === REPORT_URL);
 });
 
-it('uses the report path from the config file', function () {
+it('uses the report path from the config file', function (): void {
     Http::fake(['https://api.riff-raff.test/custom/report' => Http::response(['evaluation' => 'recorded', 'shared_learning' => 'stored'])]);
     config(['alt-riffraff.api_report_path' => '/custom/report']);
 
@@ -174,7 +174,7 @@ it('uses the report path from the config file', function () {
     Http::assertSent(fn (Request $request): bool => $request->url() === 'https://api.riff-raff.test/custom/report');
 });
 
-it('falls back to the default report path when a published config file has none', function () {
+it('falls back to the default report path when a published config file has none', function (): void {
     Http::fake([REPORT_URL => Http::response(['evaluation' => 'recorded', 'shared_learning' => 'stored'])]);
     $config = config('alt-riffraff');
     unset($config['api_report_path']);

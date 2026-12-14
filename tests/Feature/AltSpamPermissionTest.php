@@ -8,7 +8,7 @@ use Statamic\Facades\Role;
 use Statamic\Facades\User;
 use Statamic\Facades\YAML;
 
-it('denies access to a user without the view riffraff permission', function () {
+it('denies access to a user without the view riffraff permission', function (): void {
     Role::make('cp-access')->permissions(['access cp'])->save();
 
     $user = User::make()->assignRole('cp-access')->save();
@@ -18,7 +18,7 @@ it('denies access to a user without the view riffraff permission', function () {
         ->assertRedirect(cp_route('index'));
 });
 
-it('allows access to a user with the view riffraff permission', function () {
+it('allows access to a user with the view riffraff permission', function (): void {
     Role::make('cp-access')->permissions(['access cp', 'view riffraff'])->save();
 
     $user = User::make()->assignRole('cp-access')->save();
@@ -47,7 +47,7 @@ function storeHeldSubmissionFile(string $id): string
     return $path;
 }
 
-it('does not show, release or delete held submissions for a user without the permission', function (string $method, string $route, bool $needsId) {
+it('does not show, release or delete held submissions for a user without the permission', function (string $method, string $route, bool $needsId): void {
     Form::make('contact')->title('Contact')->save();
     $path = storeHeldSubmissionFile('held-1');
     $savedBefore = Form::find('contact')->submissions()->count();
@@ -70,7 +70,7 @@ it('does not show, release or delete held submissions for a user without the per
     'delete all' => ['DELETE', 'riffraff.destroyAll', false],
 ]);
 
-it('lets a user with the permission release a held submission', function () {
+it('lets a user with the permission release a held submission', function (): void {
     Form::make('contact')->title('Contact')->save();
     $path = storeHeldSubmissionFile('held-2');
 

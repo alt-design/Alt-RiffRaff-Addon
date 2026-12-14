@@ -40,7 +40,7 @@ final class PendingConnection
 
         $pending = is_array($payload) ? self::fromArray($payload) : null;
 
-        return $pending === null || $pending->hasExpired() ? null : $pending;
+        return ! $pending instanceof PendingConnection || $pending->hasExpired() ? null : $pending;
     }
 
     public static function forget(): void

@@ -147,7 +147,7 @@ class KeyStorage
     {
         $repository = $this->git(['rev-parse', '--is-inside-work-tree']);
 
-        if ($repository === null) {
+        if (! $repository instanceof ProcessResult) {
             return GitStatus::Unknown;
         }
 
@@ -159,7 +159,7 @@ class KeyStorage
 
         $tracked = $this->git(['ls-files', '--error-unmatch', '--', $relativeFile]);
 
-        if ($tracked === null) {
+        if (! $tracked instanceof ProcessResult) {
             return GitStatus::Unknown;
         }
 
