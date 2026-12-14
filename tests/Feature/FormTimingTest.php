@@ -14,7 +14,7 @@ use Statamic\Facades\Form;
 use Statamic\Fields\Blueprint;
 use Statamic\Tags\Loader;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config([
         'app.key' => 'base64:' . base64_encode(str_repeat('k', 32)),
         'alt-riffraff.api_base_url' => 'https://api.riff-raff.test',
@@ -25,7 +25,7 @@ beforeEach(function () {
     ]);
 });
 
-afterEach(function () {
+afterEach(function (): void {
     $this->travelBack();
     Mockery::close();
 });
@@ -37,7 +37,7 @@ function loadedToken(string $formHandle = 'contact'): string
     return $matches[1];
 }
 
-it('renders a hidden input carrying a signed timestamp', function () {
+it('renders a hidden input carrying a signed timestamp', function (): void {
     $field = FormTiming::field('contact');
 
     expect($field)
@@ -45,13 +45,13 @@ it('renders a hidden input carrying a signed timestamp', function () {
         ->and(loadedToken())->toMatch('/^\d+\.[a-f0-9]{64}$/');
 });
 
-it('renders nothing when the application has no key', function () {
+it('renders nothing when the application has no key', function (): void {
     config(['app.key' => '']);
 
     expect(FormTiming::field('contact'))->toBe('');
 });
 
-it('reports the seconds since the form loaded', function () {
+it('reports the seconds since the form loaded', function (): void {
     $this->freezeTime();
     $token = loadedToken();
 
@@ -60,13 +60,13 @@ it('reports the seconds since the form loaded', function () {
     expect(FormTiming::secondsSinceLoad($token, 'contact'))->toBe(7);
 });
 
-it('reports zero for an instant submission', function () {
+it('reports zero for an instant submission', function (): void {
     $this->freezeTime();
 
     expect(FormTiming::secondsSinceLoad(loadedToken(), 'contact'))->toBe(0);
 });
 
-it('returns null for a value that was not signed by this site', function (mixed $value) {
+it('returns null for a value that was not signed by this site', function (mixed $value): void {
     expect(FormTiming::secondsSinceLoad($value, 'contact'))->toBeNull();
 })->with([
     'missing' => [null],
@@ -76,7 +76,7 @@ it('returns null for a value that was not signed by this site', function (mixed 
     'a forged signature' => ['1700000000.' . str_repeat('a', 64)],
 ]);
 
-it('returns null when the timestamp has been edited', function () {
+it('returns null when the timestamp has been edited', function (): void {
     $this->freezeTime();
     [, $signature] = explode('.', loadedToken());
 
@@ -85,11 +85,11 @@ it('returns null when the timestamp has been edited', function () {
     expect(FormTiming::secondsSinceLoad($edited, 'contact'))->toBeNull();
 });
 
-it('returns null when the token came from another form', function () {
+it('returns null when the token came from another form', function (): void {
     expect(FormTiming::secondsSinceLoad(loadedToken('newsletter'), 'contact'))->toBeNull();
 });
 
-it('returns null when the token was signed with another key', function () {
+it('returns null when the token was signed with another key', function (): void {
     $token = loadedToken();
 
     config(['app.key' => 'base64:' . base64_encode(str_repeat('z', 32))]);
@@ -97,7 +97,7 @@ it('returns null when the token was signed with another key', function () {
     expect(FormTiming::secondsSinceLoad($token, 'contact'))->toBeNull();
 });
 
-it('returns null for a timestamp in the future', function () {
+it('returns null for a timestamp in the future', function (): void {
     $token = loadedToken();
 
     $this->travel(-30)->seconds();
@@ -105,7 +105,7 @@ it('returns null for a timestamp in the future', function () {
     expect(FormTiming::secondsSinceLoad($token, 'contact'))->toBeNull();
 });
 
-it('returns null once the token is older than the maximum age, as on a cached page', function () {
+it('returns null once the token is older than the maximum age, as on a cached page', function (): void {
     $token = loadedToken();
 
     $this->travel(3601)->seconds();
@@ -113,7 +113,7 @@ it('returns null once the token is older than the maximum age, as on a cached pa
     expect(FormTiming::secondsSinceLoad($token, 'contact'))->toBeNull();
 });
 
-it('honours the configured maximum age', function () {
+it('honours the configured maximum age', function (): void {
     config(['alt-riffraff.timing_max_age' => 60]);
     $token = loadedToken();
 
@@ -151,7 +151,7 @@ function fakeCleanVerdict(): void
     ]);
 }
 
-it('sends the seconds to submit when the form carried a valid timestamp', function () {
+it('sends the seconds to submit when the form carried a valid timestamp', function (): void {
     fakeCleanVerdict();
     $this->freezeTime();
     request()->merge([FormTiming::FIELD => loadedToken()]);
@@ -159,22 +159,22 @@ it('sends the seconds to submit when the form carried a valid timestamp', functi
 
     (new FormSubmittedListener)->handle(timedSubmission());
 
-    Http::assertSent(fn ($request) => $request['seconds_to_submit'] === 1);
+    Http::assertSent(fn ($request): bool => $request['seconds_to_submit'] === 1);
 });
 
-it('sends no timing and no honeypot field when there is no valid timestamp', function (mixed $value) {
+it('sends no timing and no honeypot field when there is no valid timestamp', function (mixed $value): void {
     fakeCleanVerdict();
     request()->merge([FormTiming::FIELD => $value]);
 
     (new FormSubmittedListener)->handle(timedSubmission());
 
-    Http::assertSent(fn ($request) => ! isset($request['seconds_to_submit']) && ! isset($request['honeypot_filled']));
+    Http::assertSent(fn ($request): bool => ! isset($request['seconds_to_submit']) && ! isset($request['honeypot_filled']));
 })->with([
     'absent' => [null],
     'tampered' => ['1700000000.' . str_repeat('b', 64)],
 ]);
 
-it('renders nothing when RiffRaff has no credentials, without making a request', function () {
+it('renders nothing when RiffRaff has no credentials, without making a request', function (): void {
     Http::fake();
     config([
         'alt-riffraff.api_key' => '',
@@ -186,7 +186,7 @@ it('renders nothing when RiffRaff has no credentials, without making a request',
     Http::assertNothingSent();
 });
 
-it('renders the field when login credentials are configured, without making a request', function () {
+it('renders the field when login credentials are configured, without making a request', function (): void {
     Http::fake();
     config([
         'alt-riffraff.api_key' => '',
@@ -198,25 +198,25 @@ it('renders the field when login credentials are configured, without making a re
     Http::assertNothingSent();
 });
 
-it('sends no timing when the submission is not an HTTP request carrying the field', function () {
+it('sends no timing when the submission is not an HTTP request carrying the field', function (): void {
     fakeCleanVerdict();
     $this->app->instance('request', Request::create('/', 'GET'));
 
     (new FormSubmittedListener)->handle(timedSubmission());
 
-    Http::assertSent(fn ($request) => ! isset($request['seconds_to_submit']));
+    Http::assertSent(fn ($request): bool => ! isset($request['seconds_to_submit']));
 });
 
-it('sends no timing when the token was rendered for a different form handle', function () {
+it('sends no timing when the token was rendered for a different form handle', function (): void {
     fakeCleanVerdict();
     request()->merge([FormTiming::FIELD => loadedToken('newsletter')]);
 
     (new FormSubmittedListener)->handle(timedSubmission());
 
-    Http::assertSent(fn ($request) => ! isset($request['seconds_to_submit']));
+    Http::assertSent(fn ($request): bool => ! isset($request['seconds_to_submit']));
 });
 
-it('adds the timestamp field to a form rendered with the form tag', function () {
+it('adds the timestamp field to a form rendered with the form tag', function (): void {
     $form = Form::make('contact')->title('Contact');
     $form->save();
 

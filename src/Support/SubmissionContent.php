@@ -22,7 +22,7 @@ class SubmissionContent
      */
     public static function fields(array $data, array $excludedFields): array
     {
-        $present = array_filter($data, fn ($item) => $item !== null);
+        $present = array_filter($data, fn ($item): bool => $item !== null);
 
         return Arr::except($present, $excludedFields);
     }

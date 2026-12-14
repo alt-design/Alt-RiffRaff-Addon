@@ -7,7 +7,7 @@ use Statamic\Facades\Form;
 use Statamic\Facades\User;
 use Statamic\Facades\YAML;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->user = User::make()->makeSuper()->save();
 
     Form::make('contact')->title('Contact')->save();
@@ -15,7 +15,7 @@ beforeEach(function () {
     File::deleteDirectory(base_path('content/riffraff'));
 });
 
-afterEach(function () {
+afterEach(function (): void {
     File::deleteDirectory(base_path('content/riffraff'));
 });
 
@@ -35,7 +35,7 @@ function holdOne(string $id): void
     ]));
 }
 
-it('stacks the table below the medium breakpoint, with no header row to force the page wider', function () {
+it('stacks the table below the medium breakpoint, with no header row to force the page wider', function (): void {
     $this->actingAs($this->user)
         ->get(cp_route('riffraff.index'))
         ->assertOk()
@@ -44,7 +44,7 @@ it('stacks the table below the medium breakpoint, with no header row to force th
         ->assertSee('rr:block rr:md:table-row-group', false);
 });
 
-it('labels every value on a stacked row, and hides the labels from the medium breakpoint up', function () {
+it('labels every value on a stacked row, and hides the labels from the medium breakpoint up', function (): void {
     holdOne('one');
 
     $html = $this->actingAs($this->user)->get(cp_route('riffraff.index'))->assertOk()->getContent();
@@ -54,7 +54,7 @@ it('labels every value on a stacked row, and hides the labels from the medium br
     }
 });
 
-it('lets the buttons on a stacked row wrap', function () {
+it('lets the buttons on a stacked row wrap', function (): void {
     holdOne('one');
 
     $this->actingAs($this->user)
@@ -62,14 +62,14 @@ it('lets the buttons on a stacked row wrap', function () {
         ->assertSee('rr:flex rr:flex-wrap rr:items-center rr:gap-2 rr:md:justify-end', false);
 });
 
-it('lets the intro and the header wrap rather than run off the page', function () {
+it('lets the intro and the header wrap rather than run off the page', function (): void {
     $this->actingAs($this->user)
         ->get(cp_route('riffraff.index'))
         ->assertSee('rr:flex rr:flex-wrap rr:items-start rr:justify-between', false)
         ->assertSee('rr:min-w-0 rr:flex-1', false);
 });
 
-it('keeps the form filter inside a 320px screen', function () {
+it('keeps the form filter inside a 320px screen', function (): void {
     holdOne('one');
 
     $html = $this->actingAs($this->user)->get(cp_route('riffraff.index'))->assertOk()->getContent();
@@ -78,7 +78,7 @@ it('keeps the form filter inside a 320px screen', function () {
         ->and($html)->toContain('class="rr:max-w-full rr:rounded-md');
 });
 
-it('uses table roles on the stacked layout, which display changes would otherwise strip', function () {
+it('uses table roles on the stacked layout, which display changes would otherwise strip', function (): void {
     holdOne('one');
 
     $html = $this->actingAs($this->user)->get(cp_route('riffraff.index'))->assertOk()->getContent();
@@ -90,7 +90,7 @@ it('uses table roles on the stacked layout, which display changes would otherwis
         ->and(substr_count($html, '<tr role="row"'))->toBe(2);
 });
 
-it('gives each row buttons names that start with the visible text and say which submission', function () {
+it('gives each row buttons names that start with the visible text and say which submission', function (): void {
     holdOne('one');
 
     $this->actingAs($this->user)
@@ -99,7 +99,7 @@ it('gives each row buttons names that start with the visible text and say which 
         ->assertSee('aria-label="Not spam, contact form, flagged ', false);
 });
 
-it('uses a green that is dark enough for white text on the Not spam buttons', function (string $view) {
+it('uses a green that is dark enough for white text on the Not spam buttons', function (string $view): void {
     holdOne('one');
 
     $url = $view === 'index' ? cp_route('riffraff.index') : cp_route('riffraff.show', ['id' => 'one']);
@@ -109,7 +109,7 @@ it('uses a green that is dark enough for white text on the Not spam buttons', fu
         ->assertDontSee('rr:bg-green-600', false);
 })->with(['index', 'show']);
 
-it('announces the outcome of a release without taking focus itself', function () {
+it('announces the outcome of a release without taking focus itself', function (): void {
     $this->actingAs($this->user)
         ->withSession(['riffraff_success' => 'Released.', 'riffraff_warning' => 'It could not be reported.', 'riffraff_error' => 'Failed.'])
         ->get(cp_route('riffraff.index'))
@@ -120,7 +120,7 @@ it('announces the outcome of a release without taking focus itself', function ()
         ->assertDontSee('riffraff-outcome', false);
 });
 
-it('puts every message above the heading, so it is the first thing read when the CP focuses the card', function () {
+it('puts every message above the heading, so it is the first thing read when the CP focuses the card', function (): void {
     $html = $this->actingAs($this->user)
         ->withSession(['riffraff_success' => 'Released.', 'riffraff_warning' => 'Not reported.', 'riffraff_error' => 'Failed.'])
         ->get(cp_route('riffraff.index'))
@@ -134,7 +134,7 @@ it('puts every message above the heading, so it is the first thing read when the
     }
 });
 
-it('anchors the delete all panel to the right of its trigger at every width', function () {
+it('anchors the delete all panel to the right of its trigger at every width', function (): void {
     holdOne('one');
 
     $this->actingAs($this->user)
@@ -143,13 +143,13 @@ it('anchors the delete all panel to the right of its trigger at every width', fu
         ->assertDontSee('rr:md:left-auto', false);
 });
 
-it('spells the product RiffRaff in the text of both pages', function () {
+it('spells the product RiffRaff in the text of both pages', function (): void {
     foreach (['index', 'show'] as $view) {
         expect((string) File::get(__DIR__ . '/../../resources/views/' . $view . '.blade.php'))->not->toContain('Riff-Raff');
     }
 });
 
-it('starts amber and red messages with a word that does not rely on colour', function () {
+it('starts amber and red messages with a word that does not rely on colour', function (): void {
     $this->actingAs($this->user)
         ->withSession(['riffraff_warning' => 'It could not be reported.', 'riffraff_error' => 'Failed.'])
         ->get(cp_route('riffraff.index'))
@@ -157,7 +157,7 @@ it('starts amber and red messages with a word that does not rely on colour', fun
         ->assertSee('Problem:</strong> Failed.', false);
 });
 
-it('closes the delete all panel on Escape and returns focus to its summary', function () {
+it('closes the delete all panel on Escape and returns focus to its summary', function (): void {
     holdOne('one');
 
     $this->actingAs($this->user)
@@ -166,13 +166,13 @@ it('closes the delete all panel on Escape and returns focus to its summary', fun
         ->assertSee("this.querySelector('summary').focus()", false);
 });
 
-it('uses a quota warning colour dark enough to read', function () {
+it('uses a quota warning colour dark enough to read', function (): void {
     $html = (string) File::get(__DIR__ . '/../../resources/views/index.blade.php');
 
     expect($html)->not->toContain('rr:text-orange-600')->and($html)->toContain('rr:text-orange-700');
 });
 
-it('ships a stylesheet that has every class the pages use', function (string $view) {
+it('ships a stylesheet that has every class the pages use', function (string $view): void {
     $manifest = json_decode((string) File::get(__DIR__ . '/../../resources/dist/build/manifest.json'), true);
     $stylesheet = (string) File::get(__DIR__ . '/../../resources/dist/build/' . $manifest['resources/css/riffraff.css']['file']);
 

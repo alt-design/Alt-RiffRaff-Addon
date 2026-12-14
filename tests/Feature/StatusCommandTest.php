@@ -12,7 +12,7 @@ use Statamic\Facades\Addon;
 const USAGE_URL = 'https://api.riff-raff.test/api/usage';
 const LOGIN_URL = 'https://api.riff-raff.test/api/login';
 
-beforeEach(function () {
+beforeEach(function (): void {
     config([
         'alt-riffraff.api_base_url' => 'https://api.riff-raff.test',
         'alt-riffraff.api_key' => '',
@@ -23,7 +23,7 @@ beforeEach(function () {
     Cache::flush();
 });
 
-afterEach(function () {
+afterEach(function (): void {
     File::delete(resource_path('addons/alt-riffraff.yaml'));
 });
 
@@ -51,7 +51,7 @@ function status(): array
     return [$exitCode, Artisan::output()];
 }
 
-it('says when no key is configured', function () {
+it('says when no key is configured', function (): void {
     Http::fake();
 
     [$exitCode, $output] = status();
@@ -62,7 +62,7 @@ it('says when no key is configured', function () {
     Http::assertNothingSent();
 });
 
-it('reports a key from the environment that works, with the site, plan and usage', function () {
+it('reports a key from the environment that works, with the site, plan and usage', function (): void {
     config(['alt-riffraff.api_key' => '17|environment-key']);
     Http::fake([USAGE_URL => Http::response(usageReply())]);
 
@@ -74,11 +74,11 @@ it('reports a key from the environment that works, with the site, plan and usage
         ->and($output)->toContain('Starter')
         ->and($output)->toContain('1,284 of 25,000 (5%)')
         ->and($output)->not->toContain('environment-key');
-    Http::assertSent(fn (Request $request) => $request->url() === USAGE_URL
+    Http::assertSent(fn (Request $request): bool => $request->url() === USAGE_URL
         && $request->hasHeader('Authorization', 'Bearer 17|environment-key'));
 });
 
-it('reports a key saved in the addon settings', function () {
+it('reports a key saved in the addon settings', function (): void {
     Addon::get('alt-design/alt-riffraff')->settings()->set(['api_key' => '18|saved-key'])->save();
     Http::fake([USAGE_URL => Http::response(usageReply())]);
 
@@ -90,7 +90,7 @@ it('reports a key saved in the addon settings', function () {
     Http::assertSent(fn (Request $request) => $request->hasHeader('Authorization', 'Bearer 18|saved-key'));
 });
 
-it('warns when a saved key is shadowed by the environment', function () {
+it('warns when a saved key is shadowed by the environment', function (): void {
     config(['alt-riffraff.api_key' => '17|environment-key']);
     Addon::get('alt-design/alt-riffraff')->settings()->set(['api_key' => '18|saved-key'])->save();
     Http::fake([USAGE_URL => Http::response(usageReply())]);
@@ -102,7 +102,7 @@ it('warns when a saved key is shadowed by the environment', function () {
         ->and($output)->not->toContain('saved-key');
 });
 
-it('reports signing in with an email and password', function () {
+it('reports signing in with an email and password', function (): void {
     config(['alt-riffraff.api_email' => 'site@example.test', 'alt-riffraff.api_password' => 'secret-password']);
     Http::fake([
         LOGIN_URL => Http::response(['data' => '9|from-login'], 200),
@@ -117,7 +117,7 @@ it('reports signing in with an email and password', function () {
         ->and($output)->not->toContain('secret-password');
 });
 
-it('says when signing in fails', function () {
+it('says when signing in fails', function (): void {
     config(['alt-riffraff.api_email' => 'site@example.test', 'alt-riffraff.api_password' => 'wrong']);
     Http::fake([LOGIN_URL => Http::response(['message' => 'Invalid credentials'], 401)]);
 
@@ -127,7 +127,7 @@ it('says when signing in fails', function () {
         ->and($output)->toContain('Signing in to RiffRaff failed');
 });
 
-it('shows the message RiffRaff gave when it refuses the sign in', function (int $status, string $message) {
+it('shows the message RiffRaff gave when it refuses the sign in', function (int $status, string $message): void {
     config(['alt-riffraff.api_email' => 'site@example.test', 'alt-riffraff.api_password' => 'wrong']);
     Http::fake([LOGIN_URL => Http::response(['message' => $message], $status)]);
 
@@ -143,7 +143,7 @@ it('shows the message RiffRaff gave when it refuses the sign in', function (int 
     'route retired' => [410, 'Signing in with an email and password has been retired. Run php please riffraff:connect instead.'],
 ]);
 
-it('falls back to the status code when the sign in refusal has no message', function () {
+it('falls back to the status code when the sign in refusal has no message', function (): void {
     config(['alt-riffraff.api_email' => 'site@example.test', 'alt-riffraff.api_password' => 'wrong']);
     Http::fake([LOGIN_URL => Http::response('', 403)]);
 
@@ -153,7 +153,7 @@ it('falls back to the status code when the sign in refusal has no message', func
         ->and($output)->toContain('Signing in to RiffRaff failed: RiffRaff answered with HTTP status 403.');
 });
 
-it('says RiffRaff could not be reached when sign in meets a server error or rate limit', function (int $status) {
+it('says RiffRaff could not be reached when sign in meets a server error or rate limit', function (int $status): void {
     config(['alt-riffraff.api_email' => 'site@example.test', 'alt-riffraff.api_password' => 'secret-password']);
     Http::fake([LOGIN_URL => Http::response(['message' => 'Server Error'], $status)]);
 
@@ -164,7 +164,7 @@ it('says RiffRaff could not be reached when sign in meets a server error or rate
         ->and($output)->not->toContain('Signing in to RiffRaff failed');
 })->with([500, 503, 429]);
 
-it('prints a message from RiffRaff without letting it format the console', function () {
+it('prints a message from RiffRaff without letting it format the console', function (): void {
     config(['alt-riffraff.api_email' => 'site@example.test', 'alt-riffraff.api_password' => 'wrong']);
     Http::fake([LOGIN_URL => Http::response(['message' => '<fg=red>Retired</>'], 410)]);
 
@@ -173,7 +173,7 @@ it('prints a message from RiffRaff without letting it format the console', funct
     expect($output)->toContain('<fg=red>Retired</>');
 });
 
-it('warns that an email and password are deprecated and points to riffraff:connect', function () {
+it('warns that an email and password are deprecated and points to riffraff:connect', function (): void {
     config(['alt-riffraff.api_email' => 'site@example.test', 'alt-riffraff.api_password' => 'secret-password']);
     Http::fake([
         LOGIN_URL => Http::response(['data' => '9|from-login'], 200),
@@ -188,7 +188,7 @@ it('warns that an email and password are deprecated and points to riffraff:conne
         ->and($output)->not->toContain('secret-password');
 });
 
-it('warns about an email and password that are set alongside a key', function () {
+it('warns about an email and password that are set alongside a key', function (): void {
     config([
         'alt-riffraff.api_key' => '17|environment-key',
         'alt-riffraff.api_email' => 'site@example.test',
@@ -201,7 +201,7 @@ it('warns about an email and password that are set alongside a key', function ()
     expect($output)->toContain('is deprecated');
 });
 
-it('does not warn about sign in when a key is used on its own', function () {
+it('does not warn about sign in when a key is used on its own', function (): void {
     config(['alt-riffraff.api_key' => '17|environment-key']);
     Http::fake([USAGE_URL => Http::response(usageReply())]);
 
@@ -210,7 +210,7 @@ it('does not warn about sign in when a key is used on its own', function () {
     expect($output)->not->toContain('is deprecated');
 });
 
-it('does not warn when only one of the email and password is set', function () {
+it('does not warn when only one of the email and password is set', function (): void {
     config(['alt-riffraff.api_key' => '17|environment-key', 'alt-riffraff.api_email' => 'site@example.test']);
     Http::fake([USAGE_URL => Http::response(usageReply())]);
 
@@ -219,7 +219,7 @@ it('does not warn when only one of the email and password is set', function () {
     expect($output)->not->toContain('is deprecated');
 });
 
-it('says when RiffRaff does not accept the key', function () {
+it('says when RiffRaff does not accept the key', function (): void {
     config(['alt-riffraff.api_key' => '17|revoked-key']);
     Http::fake([USAGE_URL => Http::response(['message' => 'Unauthenticated.'], 401)]);
 
@@ -230,7 +230,7 @@ it('says when RiffRaff does not accept the key', function () {
         ->and($output)->not->toContain('revoked-key');
 });
 
-it('says when RiffRaff answers with an error', function () {
+it('says when RiffRaff answers with an error', function (): void {
     config(['alt-riffraff.api_key' => '17|environment-key']);
     Http::fake([USAGE_URL => Http::response('', 503)]);
 
@@ -240,7 +240,7 @@ it('says when RiffRaff answers with an error', function () {
         ->and($output)->toContain('RiffRaff answered with HTTP status 503.');
 });
 
-it('says when RiffRaff cannot be reached', function () {
+it('says when RiffRaff cannot be reached', function (): void {
     config(['alt-riffraff.api_key' => '17|environment-key']);
     Http::fake([USAGE_URL => Http::failedConnection()]);
 
@@ -250,7 +250,7 @@ it('says when RiffRaff cannot be reached', function () {
         ->and($output)->toContain('Could not reach RiffRaff at https://api.riff-raff.test.');
 });
 
-it('describes an unlimited plan and a key not linked to a site', function () {
+it('describes an unlimited plan and a key not linked to a site', function (): void {
     config(['alt-riffraff.api_key' => '17|environment-key']);
     Http::fake([USAGE_URL => Http::response(usageReply([
         'plan' => ['slug' => 'agency', 'name' => 'Agency', 'is_unlimited' => true],
@@ -267,7 +267,7 @@ it('describes an unlimited plan and a key not linked to a site', function () {
         ->and($output)->toContain('1,284, with no monthly limit');
 });
 
-it('copes with a usage reply that has no plan or usage figures', function () {
+it('copes with a usage reply that has no plan or usage figures', function (): void {
     config(['alt-riffraff.api_key' => '17|environment-key']);
     Http::fake([USAGE_URL => Http::response(['plan' => null])]);
 
@@ -278,7 +278,7 @@ it('copes with a usage reply that has no plan or usage figures', function () {
         ->and($output)->toContain('Unknown');
 });
 
-it('says when RiffRaff cannot be reached to sign in', function () {
+it('says when RiffRaff cannot be reached to sign in', function (): void {
     config(['alt-riffraff.api_email' => 'site@example.test', 'alt-riffraff.api_password' => 'secret-password']);
     Http::fake([LOGIN_URL => Http::failedConnection()]);
 
@@ -289,7 +289,7 @@ it('says when RiffRaff cannot be reached to sign in', function () {
         ->and($output)->not->toContain('secret-password');
 });
 
-it('suggests replacing a key RiffRaff no longer accepts', function () {
+it('suggests replacing a key RiffRaff no longer accepts', function (): void {
     config(['alt-riffraff.api_key' => '17|revoked-key']);
     Http::fake([USAGE_URL => Http::response(['message' => 'Unauthenticated.'], 401)]);
 

@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Statamic\Facades\User;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config([
         'alt-riffraff.api_base_url' => 'https://api.riff-raff.test',
         'alt-riffraff.api_authentication_path' => '/api/login',
@@ -33,12 +33,12 @@ function invokeFetchUsage(): ?array
     return $method->invoke($controller);
 }
 
-it('joins base url and path', function () {
+it('joins base url and path', function (): void {
     expect(RiffRaff::url('api_usage_path'))
         ->toBe('https://api.riff-raff.test/api/usage');
 });
 
-it('trims trailing and leading slashes when building the url', function () {
+it('trims trailing and leading slashes when building the url', function (): void {
     config([
         'alt-riffraff.api_base_url' => 'https://api.riff-raff.test/',
         'alt-riffraff.api_usage_path' => 'api/usage',
@@ -48,13 +48,13 @@ it('trims trailing and leading slashes when building the url', function () {
         ->toBe('https://api.riff-raff.test/api/usage');
 });
 
-it('returns the api key as the token when one is set', function () {
+it('returns the api key as the token when one is set', function (): void {
     config(['alt-riffraff.api_key' => '17|abc123']);
 
     expect(RiffRaff::token())->toBe('17|abc123');
 });
 
-it('logs in when only email and password are configured', function () {
+it('logs in when only email and password are configured', function (): void {
     config([
         'alt-riffraff.api_email' => 'me@example.test',
         'alt-riffraff.api_password' => 'secret',
@@ -67,11 +67,11 @@ it('logs in when only email and password are configured', function () {
     expect(RiffRaff::token())->toBe('9|fromlogin');
 });
 
-it('returns null when no credentials are configured', function () {
+it('returns null when no credentials are configured', function (): void {
     expect(RiffRaff::token())->toBeNull();
 });
 
-it('fetches and returns the parsed usage body', function () {
+it('fetches and returns the parsed usage body', function (): void {
     config(['alt-riffraff.api_key' => '17|abc123']);
 
     Http::fake([
@@ -97,11 +97,11 @@ it('fetches and returns the parsed usage body', function () {
         ->and($usage['plan']['name'])->toBe('Starter');
 });
 
-it('returns null usage when no token is available', function () {
+it('returns null usage when no token is available', function (): void {
     expect(invokeFetchUsage())->toBeNull();
 });
 
-it('returns null usage when the upstream call fails', function () {
+it('returns null usage when the upstream call fails', function (): void {
     config(['alt-riffraff.api_key' => '17|abc123']);
 
     Http::fake([
@@ -111,7 +111,7 @@ it('returns null usage when the upstream call fails', function () {
     expect(invokeFetchUsage())->toBeNull();
 });
 
-it('caches the usage response so repeat calls dont hit the api', function () {
+it('caches the usage response so repeat calls dont hit the api', function (): void {
     config(['alt-riffraff.api_key' => '17|abc123']);
 
     Http::fake([
@@ -124,30 +124,30 @@ it('caches the usage response so repeat calls dont hit the api', function () {
         ->and(invokeFetchUsage()['used'])->toBe(1);
 });
 
-it('returns null usage when RiffRaff cannot be reached', function () {
+it('returns null usage when RiffRaff cannot be reached', function (): void {
     config(['alt-riffraff.api_key' => '17|abc123']);
 
     Http::fake([
-        'https://api.riff-raff.test/api/usage' => fn () => throw new ConnectionException('Connection refused'),
+        'https://api.riff-raff.test/api/usage' => fn (): never => throw new ConnectionException('Connection refused'),
     ]);
 
     expect(invokeFetchUsage())->toBeNull();
 });
 
-it('returns null usage when the email and password login cannot reach RiffRaff', function () {
+it('returns null usage when the email and password login cannot reach RiffRaff', function (): void {
     config([
         'alt-riffraff.api_email' => 'me@example.test',
         'alt-riffraff.api_password' => 'secret',
     ]);
 
     Http::fake([
-        'https://api.riff-raff.test/api/login' => fn () => throw new ConnectionException('Connection refused'),
+        'https://api.riff-raff.test/api/login' => fn (): never => throw new ConnectionException('Connection refused'),
     ]);
 
     expect(invokeFetchUsage())->toBeNull();
 });
 
-it('gives the usage request a timeout', function () {
+it('gives the usage request a timeout', function (): void {
     config(['alt-riffraff.api_key' => '17|abc123']);
 
     $timeouts = [];
@@ -162,7 +162,7 @@ it('gives the usage request a timeout', function () {
     expect($timeouts)->toBe([RiffRaff::TIMEOUT_SECONDS]);
 });
 
-it('throws RiffRaff\'s own message when the sign in is refused', function (int $status, string $message) {
+it('throws RiffRaff\'s own message when the sign in is refused', function (int $status, string $message): void {
     config([
         'alt-riffraff.api_email' => 'me@example.test',
         'alt-riffraff.api_password' => 'secret',
@@ -188,7 +188,7 @@ it('throws RiffRaff\'s own message when the sign in is refused', function (int $
     [410, 'Signing in with an email and password has been retired.'],
 ]);
 
-it('limits the length of a refusal message', function () {
+it('limits the length of a refusal message', function (): void {
     config([
         'alt-riffraff.api_email' => 'me@example.test',
         'alt-riffraff.api_password' => 'secret',
@@ -209,7 +209,7 @@ it('limits the length of a refusal message', function () {
     $this->fail('The refused sign in did not throw.');
 });
 
-it('names the status when a refused sign in carries no message', function (int $status) {
+it('names the status when a refused sign in carries no message', function (int $status): void {
     config([
         'alt-riffraff.api_email' => 'me@example.test',
         'alt-riffraff.api_password' => 'secret',
@@ -219,11 +219,11 @@ it('names the status when a refused sign in carries no message', function (int $
         'https://api.riff-raff.test/api/login' => Http::response('<html>Gone</html>', $status),
     ]);
 
-    expect(fn () => RiffRaff::token())
+    expect(fn (): ?string => RiffRaff::token())
         ->toThrow(SignInRefused::class, 'RiffRaff answered with HTTP status ' . $status . '.');
 })->with([401, 403, 410]);
 
-it('treats a server error or rate limit on sign in as unreachable, not a refusal', function (int $status, array $body) {
+it('treats a server error or rate limit on sign in as unreachable, not a refusal', function (int $status, array $body): void {
     config([
         'alt-riffraff.api_email' => 'me@example.test',
         'alt-riffraff.api_password' => 'secret',
@@ -233,14 +233,14 @@ it('treats a server error or rate limit on sign in as unreachable, not a refusal
         'https://api.riff-raff.test/api/login' => Http::response($body, $status),
     ]);
 
-    expect(fn () => RiffRaff::token())->toThrow(ConnectionException::class);
+    expect(fn (): ?string => RiffRaff::token())->toThrow(ConnectionException::class);
 })->with([
     'bad gateway' => [502, []],
     'server error with a message' => [500, ['message' => 'Server Error']],
     'rate limited' => [429, ['message' => 'Too Many Attempts.']],
 ]);
 
-it('treats a client error with a message as a refusal', function () {
+it('treats a client error with a message as a refusal', function (): void {
     config([
         'alt-riffraff.api_email' => 'me@example.test',
         'alt-riffraff.api_password' => 'secret',
@@ -250,10 +250,10 @@ it('treats a client error with a message as a refusal', function () {
         'https://api.riff-raff.test/api/login' => Http::response(['message' => 'The email field is required.'], 422),
     ]);
 
-    expect(fn () => RiffRaff::token())->toThrow(SignInRefused::class, 'The email field is required.');
+    expect(fn (): ?string => RiffRaff::token())->toThrow(SignInRefused::class, 'The email field is required.');
 });
 
-it('returns null usage when the sign in is refused', function () {
+it('returns null usage when the sign in is refused', function (): void {
     config([
         'alt-riffraff.api_email' => 'me@example.test',
         'alt-riffraff.api_password' => 'secret',
@@ -266,7 +266,7 @@ it('returns null usage when the sign in is refused', function () {
     expect(invokeFetchUsage())->toBeNull();
 });
 
-it('shows the sign in refusal on the held submissions page', function () {
+it('shows the sign in refusal on the held submissions page', function (): void {
     config([
         'alt-riffraff.api_email' => 'me@example.test',
         'alt-riffraff.api_password' => 'secret',
@@ -283,7 +283,7 @@ it('shows the sign in refusal on the held submissions page', function () {
         ->assertSee('API access is disabled for this user');
 });
 
-it('shows the deprecation warning on the held submissions page while an email and password are set', function () {
+it('shows the deprecation warning on the held submissions page while an email and password are set', function (): void {
     config([
         'alt-riffraff.api_email' => 'me@example.test',
         'alt-riffraff.api_password' => 'secret',
@@ -302,7 +302,7 @@ it('shows the deprecation warning on the held submissions page while an email an
         ->assertDontSee('secret');
 });
 
-it('shows no warning on the held submissions page when a key is used', function () {
+it('shows no warning on the held submissions page when a key is used', function (): void {
     config(['alt-riffraff.api_key' => '17|abc123']);
 
     Http::fake(['https://api.riff-raff.test/api/usage' => Http::response(['used' => 1])]);
@@ -314,11 +314,11 @@ it('shows no warning on the held submissions page when a key is used', function 
         ->assertDontSee('refused to sign this site in');
 });
 
-it('still renders the held submissions page when RiffRaff cannot be reached', function () {
+it('still renders the held submissions page when RiffRaff cannot be reached', function (): void {
     config(['alt-riffraff.api_key' => '17|abc123']);
 
     Http::fake([
-        'https://api.riff-raff.test/api/usage' => fn () => throw new ConnectionException('Connection refused'),
+        'https://api.riff-raff.test/api/usage' => fn (): never => throw new ConnectionException('Connection refused'),
     ]);
 
     $this->actingAs(User::make()->makeSuper()->save())

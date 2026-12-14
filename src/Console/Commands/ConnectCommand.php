@@ -113,7 +113,7 @@ class ConnectCommand extends Command
         $name = $this->siteName();
         $current = PendingConnection::current();
 
-        if ($current !== null && ($name === null || $name === $current->siteName)) {
+        if ($current instanceof PendingConnection && ($name === null || $name === $current->siteName)) {
             $this->line('Picking up the request already waiting for approval for "' . $this->escape($current->siteName) . '".');
             $this->showCode($current);
 

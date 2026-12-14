@@ -9,7 +9,7 @@ use Statamic\Facades\Form;
 use Statamic\Facades\User;
 use Statamic\Facades\YAML;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->user = User::make()->makeSuper()->save();
 
     Form::make('contact')->title('Contact')->save();
@@ -19,7 +19,7 @@ beforeEach(function () {
     }
 });
 
-afterEach(function () {
+afterEach(function (): void {
     if (File::exists(base_path('content/riffraff'))) {
         File::deleteDirectory(base_path('content/riffraff'));
     }
@@ -47,14 +47,14 @@ function storeHeldSubmission(string $id, array $overrides = []): void
     );
 }
 
-it('shows an empty state when nothing is held', function () {
+it('shows an empty state when nothing is held', function (): void {
     $this->actingAs($this->user)
         ->get(cp_route('riffraff.index'))
         ->assertOk()
         ->assertSee('Nothing held for review');
 });
 
-it('lists held submissions with the score against the threshold', function () {
+it('lists held submissions with the score against the threshold', function (): void {
     storeHeldSubmission('held-one');
 
     $this->actingAs($this->user)
@@ -64,7 +64,7 @@ it('lists held submissions with the score against the threshold', function () {
         ->assertSee('170 over the threshold');
 });
 
-it('filters the list by search term', function () {
+it('filters the list by search term', function (): void {
     storeHeldSubmission('matching', ['data' => ['message' => 'Buy cheap watches now']]);
     storeHeldSubmission('not-matching', ['data' => ['message' => 'A genuine enquiry about pricing']]);
 
@@ -76,7 +76,7 @@ it('filters the list by search term', function () {
         ->assertDontSee('A genuine enquiry about pricing');
 });
 
-it('filters the list by form', function () {
+it('filters the list by form', function (): void {
     storeHeldSubmission('from-contact', [
         'form_slug' => 'contact-form',
         'data' => ['message' => 'A contact form enquiry'],
@@ -93,13 +93,13 @@ it('filters the list by form', function () {
         ->assertDontSee('A contact form enquiry');
 });
 
-it('returns a 404 rather than a server error for a missing submission', function () {
+it('returns a 404 rather than a server error for a missing submission', function (): void {
     $this->actingAs($this->user)
         ->get(cp_route('riffraff.show', ['id' => 'does-not-exist']))
         ->assertNotFound();
 });
 
-it('shows the reasons and readable fields for a held submission', function () {
+it('shows the reasons and readable fields for a held submission', function (): void {
     storeHeldSubmission('held-two', [
         'data' => ['name' => 'Jane Doe', 'message' => 'Buy cheap watches now'],
         'reasons' => ['Spam phrases detected: "watches"', 'Too many links detected'],
@@ -114,7 +114,7 @@ it('shows the reasons and readable fields for a held submission', function () {
         ->assertSee('Jane Doe');
 });
 
-it('keeps a submission held when its form no longer exists', function () {
+it('keeps a submission held when its form no longer exists', function (): void {
     storeHeldSubmission('orphaned', ['form_slug' => 'ghost-form']);
 
     $this->actingAs($this->user)
@@ -124,7 +124,7 @@ it('keeps a submission held when its form no longer exists', function () {
     expect(File::exists(base_path('content/riffraff/orphaned.yaml')))->toBeTrue();
 });
 
-it('releases a submission and removes it from storage', function () {
+it('releases a submission and removes it from storage', function (): void {
     storeHeldSubmission('to-release');
 
     $this->actingAs($this->user)
@@ -134,8 +134,8 @@ it('releases a submission and removes it from storage', function () {
     expect(File::exists(base_path('content/riffraff/to-release.yaml')))->toBeFalse();
 });
 
-describe('releasing a held submission', function () {
-    beforeEach(function () {
+describe('releasing a held submission', function (): void {
+    beforeEach(function (): void {
         config([
             'alt-riffraff.api_base_url' => 'https://api.riff-raff.test',
             'alt-riffraff.api_key' => '17|abc123',
@@ -143,7 +143,7 @@ describe('releasing a held submission', function () {
         ]);
     });
 
-    it('reports it to RiffRaff as not spam, with the evaluation id and the content that was scored', function () {
+    it('reports it to RiffRaff as not spam, with the evaluation id and the content that was scored', function (): void {
         Http::fake(['https://api.riff-raff.test/api/report' => Http::response(['evaluation' => 'recorded', 'shared_learning' => 'removed'])]);
         storeHeldSubmission('to-report', [
             'data' => ['name' => 'Jane', 'message' => 'Do you deliver to Derby?', 'page_uri' => '/contact'],
@@ -167,7 +167,7 @@ describe('releasing a held submission', function () {
         expect(File::exists(base_path('content/riffraff/to-report.yaml')))->toBeFalse();
     });
 
-    it('reports one held before the id was kept with its content alone', function () {
+    it('reports one held before the id was kept with its content alone', function (): void {
         Http::fake(['https://api.riff-raff.test/api/report' => Http::response(['evaluation' => null, 'shared_learning' => 'removed'])]);
         storeHeldSubmission('older-hold');
 
@@ -178,7 +178,7 @@ describe('releasing a held submission', function () {
         Http::assertSent(fn (Request $request): bool => $request->data() === ['type' => 'not_spam', 'content' => ' Buy cheap watches now']);
     });
 
-    it('says when RiffRaff had already been told', function () {
+    it('says when RiffRaff had already been told', function (): void {
         Http::fake(['https://api.riff-raff.test/api/report' => Http::response(['evaluation' => 'already_reported', 'shared_learning' => 'no_content'])]);
         storeHeldSubmission('repeat', ['evaluation_id' => 7]);
 
@@ -187,7 +187,7 @@ describe('releasing a held submission', function () {
             ->assertSessionHas('riffraff_success', 'Submission released. This had already been reported. No message was sent, so shared learning was not changed.');
     });
 
-    it('still releases the submission when RiffRaff does not know the evaluation id', function () {
+    it('still releases the submission when RiffRaff does not know the evaluation id', function (): void {
         Http::fake(['https://api.riff-raff.test/api/report' => Http::response(['message' => 'Not found'], 404)]);
         storeHeldSubmission('unknown-id', ['evaluation_id' => 999]);
 
@@ -201,7 +201,7 @@ describe('releasing a held submission', function () {
         expect(File::exists(base_path('content/riffraff/unknown-id.yaml')))->toBeFalse();
     });
 
-    it('still releases the submission when RiffRaff cannot be reached', function () {
+    it('still releases the submission when RiffRaff cannot be reached', function (): void {
         Http::fake(['https://api.riff-raff.test/api/report' => Http::failedConnection()]);
         storeHeldSubmission('unreachable', ['evaluation_id' => 7]);
 
@@ -213,7 +213,7 @@ describe('releasing a held submission', function () {
         expect(File::exists(base_path('content/riffraff/unreachable.yaml')))->toBeFalse();
     });
 
-    it('still releases the submission when RiffRaff rate limits the report', function () {
+    it('still releases the submission when RiffRaff rate limits the report', function (): void {
         Http::fake(['https://api.riff-raff.test/api/report' => Http::response([], 429)]);
         storeHeldSubmission('limited', ['evaluation_id' => 7]);
 
@@ -224,7 +224,7 @@ describe('releasing a held submission', function () {
         expect(File::exists(base_path('content/riffraff/limited.yaml')))->toBeFalse();
     });
 
-    it('still releases the submission when the site is not connected, without contacting RiffRaff', function () {
+    it('still releases the submission when the site is not connected, without contacting RiffRaff', function (): void {
         config(['alt-riffraff.api_key' => '']);
         Http::fake();
         storeHeldSubmission('not-connected');
@@ -238,7 +238,7 @@ describe('releasing a held submission', function () {
         expect(File::exists(base_path('content/riffraff/not-connected.yaml')))->toBeFalse();
     });
 
-    it('does not report anything when the submission cannot be released', function () {
+    it('does not report anything when the submission cannot be released', function (): void {
         Http::fake();
         storeHeldSubmission('orphaned', ['form_slug' => 'ghost-form', 'evaluation_id' => 7]);
 
@@ -248,7 +248,7 @@ describe('releasing a held submission', function () {
         Http::assertNothingSent();
     });
 
-    it('shows the report outcome and a warning on the list page', function () {
+    it('shows the report outcome and a warning on the list page', function (): void {
         Http::fake(['https://api.riff-raff.test/api/report' => Http::response(['message' => 'Not found'], 404)]);
         storeHeldSubmission('shown', ['evaluation_id' => 999]);
 
@@ -261,14 +261,14 @@ describe('releasing a held submission', function () {
     });
 });
 
-it('offers Not spam on the list and review pages', function () {
+it('offers Not spam on the list and review pages', function (): void {
     storeHeldSubmission('buttons');
 
     $this->actingAs($this->user)->get(cp_route('riffraff.index'))->assertOk()->assertSee('Not spam');
     $this->actingAs($this->user)->get(cp_route('riffraff.show', ['id' => 'buttons']))->assertOk()->assertSee('Not spam');
 });
 
-it('deletes a single held submission', function () {
+it('deletes a single held submission', function (): void {
     storeHeldSubmission('to-delete');
 
     $this->actingAs($this->user)
@@ -278,7 +278,7 @@ it('deletes a single held submission', function () {
     expect(File::exists(base_path('content/riffraff/to-delete.yaml')))->toBeFalse();
 });
 
-it('deletes all held submissions', function () {
+it('deletes all held submissions', function (): void {
     storeHeldSubmission('one');
     storeHeldSubmission('two');
 

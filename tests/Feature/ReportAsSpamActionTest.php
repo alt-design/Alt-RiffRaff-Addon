@@ -14,7 +14,7 @@ use Statamic\Forms\Submission;
 
 const ACTION_REPORT_URL = 'https://api.riff-raff.test/api/report';
 
-beforeEach(function () {
+beforeEach(function (): void {
     config([
         'alt-riffraff.api_base_url' => 'https://api.riff-raff.test',
         'alt-riffraff.api_key' => '17|abc123',
@@ -25,7 +25,7 @@ beforeEach(function () {
     $this->form->save();
 });
 
-afterEach(function () {
+afterEach(function (): void {
     foreach ($this->form->submissions() as $submission) {
         $submission->delete();
     }
@@ -61,7 +61,7 @@ function runAction(Submission ...$submissions): array
     return $action->run(collect($submissions), []);
 }
 
-it('is offered on form submissions and nothing else', function () {
+it('is offered on form submissions and nothing else', function (): void {
     $action = new ReportAsSpam;
 
     expect($action->visibleTo(savedSubmission()))->toBeTrue()
@@ -69,7 +69,7 @@ it('is offered on form submissions and nothing else', function () {
         ->and($action->visibleTo(User::make()))->toBeFalse();
 });
 
-it('is limited to people who can view RiffRaff', function () {
+it('is limited to people who can view RiffRaff', function (): void {
     $submission = savedSubmission();
     $editor = User::make()->id('editor');
     $viewer = User::make()->id('viewer')->assignRole(
@@ -82,7 +82,7 @@ it('is limited to people who can view RiffRaff', function () {
         ->and((new ReportAsSpam)->authorize($super, $submission))->toBeTrue();
 });
 
-it('reports a submission as spam with its evaluation id and the content that was scored', function () {
+it('reports a submission as spam with its evaluation id and the content that was scored', function (): void {
     Http::fake([ACTION_REPORT_URL => Http::response(['evaluation' => 'recorded', 'shared_learning' => 'stored'])]);
     $submission = savedSubmission(evaluationId: 77);
 
@@ -96,7 +96,7 @@ it('reports a submission as spam with its evaluation id and the content that was
     expect($result['message'])->toBe('RiffRaff has recorded your report. The message was added to shared learning.');
 });
 
-it('reports a submission from before the id was kept with its content alone', function () {
+it('reports a submission from before the id was kept with its content alone', function (): void {
     Http::fake([ACTION_REPORT_URL => Http::response(['evaluation' => null, 'shared_learning' => 'stored'])]);
 
     $result = runAction(savedSubmission());
@@ -106,7 +106,7 @@ it('reports a submission from before the id was kept with its content alone', fu
     expect($result['message'])->toBe('The message was added to shared learning.');
 });
 
-it('says when RiffRaff had already been told', function () {
+it('says when RiffRaff had already been told', function (): void {
     Http::fake([ACTION_REPORT_URL => Http::response(['evaluation' => 'already_reported', 'shared_learning' => 'duplicate'])]);
 
     $result = runAction(savedSubmission(evaluationId: 5));
@@ -114,21 +114,21 @@ it('says when RiffRaff had already been told', function () {
     expect($result['message'])->toBe('This had already been reported. The message was already in shared learning.');
 });
 
-it('fails with the reason when the evaluation id is unknown', function () {
+it('fails with the reason when the evaluation id is unknown', function (): void {
     Http::fake([ACTION_REPORT_URL => Http::response(['message' => 'Not found'], 404)]);
 
-    expect(fn () => runAction(savedSubmission(evaluationId: 999)))
+    expect(fn (): array => runAction(savedSubmission(evaluationId: 999)))
         ->toThrow(Exception::class, 'RiffRaff could not find the check this submission came from');
 });
 
-it('fails with the reason when RiffRaff cannot be reached', function () {
+it('fails with the reason when RiffRaff cannot be reached', function (): void {
     Http::fake([ACTION_REPORT_URL => Http::failedConnection()]);
 
-    expect(fn () => runAction(savedSubmission(evaluationId: 5)))
+    expect(fn (): array => runAction(savedSubmission(evaluationId: 5)))
         ->toThrow(Exception::class, 'RiffRaff could not be reached');
 });
 
-it('reports each of several submissions and counts them', function () {
+it('reports each of several submissions and counts them', function (): void {
     Http::fake([ACTION_REPORT_URL => Http::response(['evaluation' => 'recorded', 'shared_learning' => 'stored'])]);
 
     $result = runAction(savedSubmission(evaluationId: 1), savedSubmission(evaluationId: 2));
@@ -137,17 +137,17 @@ it('reports each of several submissions and counts them', function () {
     expect($result['message'])->toBe('2 submissions reported. RiffRaff has recorded your report. The message was added to shared learning.');
 });
 
-it('says how many were reported when some fail', function () {
+it('says how many were reported when some fail', function (): void {
     Http::fake([ACTION_REPORT_URL => Http::sequence()
         ->push(['evaluation' => 'recorded', 'shared_learning' => 'stored'])
         ->push(['message' => 'Too Many Attempts.'], 429),
     ]);
 
-    expect(fn () => runAction(savedSubmission(evaluationId: 1), savedSubmission(evaluationId: 2)))
+    expect(fn (): array => runAction(savedSubmission(evaluationId: 1), savedSubmission(evaluationId: 2)))
         ->toThrow(Exception::class, '1 of 2 submissions were reported. RiffRaff limits reports to 30 a minute.');
 });
 
-it('signs in once for the whole run', function () {
+it('signs in once for the whole run', function (): void {
     config(['alt-riffraff.api_key' => '', 'alt-riffraff.api_email' => 'site@example.test', 'alt-riffraff.api_password' => 'secret-password']);
     Http::fake([
         'https://api.riff-raff.test/api/login' => Http::response(['data' => '9|from-login']),
@@ -159,13 +159,13 @@ it('signs in once for the whole run', function () {
     Http::assertSentCount(4);
 });
 
-it('stops at the first connection failure and says how many were not attempted', function () {
+it('stops at the first connection failure and says how many were not attempted', function (): void {
     Http::fake([ACTION_REPORT_URL => Http::sequence()
         ->push(['evaluation' => 'recorded', 'shared_learning' => 'stored'])
         ->pushFailedConnection(),
     ]);
 
-    expect(fn () => runAction(
+    expect(fn (): array => runAction(
         savedSubmission(evaluationId: 1),
         savedSubmission(evaluationId: 2),
         savedSubmission(evaluationId: 3),
@@ -175,31 +175,31 @@ it('stops at the first connection failure and says how many were not attempted',
     Http::assertSentCount(2);
 });
 
-it('stops when RiffRaff rate limits the run', function () {
+it('stops when RiffRaff rate limits the run', function (): void {
     Http::fake([ACTION_REPORT_URL => Http::sequence()
         ->push(['evaluation' => 'recorded', 'shared_learning' => 'stored'])
         ->push([], 429),
     ]);
 
-    expect(fn () => runAction(savedSubmission(evaluationId: 1), savedSubmission(evaluationId: 2), savedSubmission(evaluationId: 3)))
+    expect(fn (): array => runAction(savedSubmission(evaluationId: 1), savedSubmission(evaluationId: 2), savedSubmission(evaluationId: 3)))
         ->toThrow(Exception::class, '1 of 3 submissions were reported. 1 was not attempted. RiffRaff limits reports to 30 a minute.');
 
     Http::assertSentCount(2);
 });
 
-it('carries on past a submission RiffRaff does not recognise', function () {
+it('carries on past a submission RiffRaff does not recognise', function (): void {
     Http::fake([ACTION_REPORT_URL => Http::sequence()
         ->push(['message' => 'Not found'], 404)
         ->push(['evaluation' => 'recorded', 'shared_learning' => 'stored']),
     ]);
 
-    expect(fn () => runAction(savedSubmission(evaluationId: 1), savedSubmission(evaluationId: 2)))
+    expect(fn (): array => runAction(savedSubmission(evaluationId: 1), savedSubmission(evaluationId: 2)))
         ->toThrow(Exception::class, '1 of 2 submissions were reported. RiffRaff could not find the check');
 
     Http::assertSentCount(2);
 });
 
-it('runs from the control panel submissions list', function () {
+it('runs from the control panel submissions list', function (): void {
     Http::fake([ACTION_REPORT_URL => Http::response(['evaluation' => 'recorded', 'shared_learning' => 'stored'])]);
     $submission = savedSubmission(evaluationId: 31);
 
@@ -216,7 +216,7 @@ it('runs from the control panel submissions list', function () {
     Http::assertSent(fn (Request $request): bool => $request['evaluation_id'] === 31);
 });
 
-it('is listed as an action for a form submission', function () {
+it('is listed as an action for a form submission', function (): void {
     $submission = savedSubmission();
 
     $this->actingAs(User::make()->makeSuper()->save())
@@ -228,7 +228,7 @@ it('is listed as an action for a form submission', function () {
         ->assertJsonFragment(['handle' => 'report_as_spam', 'title' => 'Report to RiffRaff as spam']);
 });
 
-it('refuses a user who cannot view RiffRaff', function () {
+it('refuses a user who cannot view RiffRaff', function (): void {
     Http::fake();
     $submission = savedSubmission(evaluationId: 31);
     $role = tap(Role::make('submissions-only')->permissions(['access cp', 'view contact form submissions']))->save();
@@ -246,7 +246,7 @@ it('refuses a user who cannot view RiffRaff', function () {
     Http::assertNothingSent();
 });
 
-it('keeps the evaluation id out of the submission data and its emails', function () {
+it('keeps the evaluation id out of the submission data and its emails', function (): void {
     $submission = savedSubmission(evaluationId: 77);
 
     expect($submission->data()->all())->not->toHaveKey('_riffraff_evaluation_id')
@@ -254,7 +254,7 @@ it('keeps the evaluation id out of the submission data and its emails', function
         ->and(EvaluationRecord::recall($submission))->toBe(77);
 });
 
-it('does not keep the id where this Statamic would store it as a field', function () {
+it('does not keep the id where this Statamic would store it as a field', function (): void {
     $stored = collect();
     $submission = Mockery::mock(SubmissionContract::class);
     $submission->shouldReceive('set')->andReturnUsing(function (string $key, mixed $value) use ($stored): void {
@@ -274,7 +274,7 @@ it('does not keep the id where this Statamic would store it as a field', functio
     expect($stored->all())->toBe([]);
 });
 
-it('treats a stored value that is not a valid id as absent', function (mixed $value) {
+it('treats a stored value that is not a valid id as absent', function (mixed $value): void {
     $submission = Mockery::mock(SubmissionContract::class);
     $submission->shouldReceive('get')->with('_riffraff_evaluation_id')->andReturn($value);
 

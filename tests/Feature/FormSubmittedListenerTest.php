@@ -20,7 +20,7 @@ use Statamic\Facades\YAML;
 use Statamic\Fields\Blueprint;
 use Statamic\Forms\Submission;
 
-beforeEach(function () {
+beforeEach(function (): void {
     config([
         'alt-riffraff.api_base_url' => 'https://api.riff-raff.test',
         'alt-riffraff.api_evaluate_path' => '/api/evaluate',
@@ -40,7 +40,7 @@ beforeEach(function () {
     }
 });
 
-afterEach(function () {
+afterEach(function (): void {
     Mockery::close();
 
     if (File::exists(base_path('content/riffraff'))) {
@@ -103,7 +103,7 @@ function submitForm(array $data = ['message' => 'Hello there'], string $formHand
     ));
 }
 
-it('sends the value from a field configured as an email input', function () {
+it('sends the value from a field configured as an email input', function (): void {
     fakeEvaluateResponse();
 
     $event = makeFormSubmittedEvent(
@@ -121,10 +121,10 @@ it('sends the value from a field configured as an email input', function () {
 
     (new FormSubmittedListener)->handle($event);
 
-    Http::assertSent(fn ($request) => $request['email'] === 'jane@example.com');
+    Http::assertSent(fn ($request): bool => $request['email'] === 'jane@example.com');
 });
 
-it('falls back to the first scalar value that validates as an email address', function () {
+it('falls back to the first scalar value that validates as an email address', function (): void {
     fakeEvaluateResponse();
 
     $event = makeFormSubmittedEvent(
@@ -142,10 +142,10 @@ it('falls back to the first scalar value that validates as an email address', fu
 
     (new FormSubmittedListener)->handle($event);
 
-    Http::assertSent(fn ($request) => $request['email'] === 'jane@example.com');
+    Http::assertSent(fn ($request): bool => $request['email'] === 'jane@example.com');
 });
 
-it('sends no email key when no field looks like an email address', function () {
+it('sends no email key when no field looks like an email address', function (): void {
     fakeEvaluateResponse();
 
     $event = makeFormSubmittedEvent(
@@ -161,10 +161,10 @@ it('sends no email key when no field looks like an email address', function () {
 
     (new FormSubmittedListener)->handle($event);
 
-    Http::assertSent(fn ($request) => ! array_key_exists('email', $request->data()));
+    Http::assertSent(fn ($request): bool => ! array_key_exists('email', $request->data()));
 });
 
-it('excludes configured metadata fields from the content sent to the api', function () {
+it('excludes configured metadata fields from the content sent to the api', function (): void {
     fakeEvaluateResponse();
 
     $event = makeFormSubmittedEvent(
@@ -195,7 +195,7 @@ it('excludes configured metadata fields from the content sent to the api', funct
     });
 });
 
-it('persists reasons alongside the spam score when a submission is held', function () {
+it('persists reasons alongside the spam score when a submission is held', function (): void {
     fakeEvaluateResponse([
         'is_spam' => true,
         'score' => 270,
@@ -226,7 +226,7 @@ it('persists reasons alongside the spam score when a submission is held', functi
     ])->and($stored['spam_score'])->toBe(270);
 });
 
-it('stores is_spam using the api value when the score sits exactly on the threshold', function () {
+it('stores is_spam using the api value when the score sits exactly on the threshold', function (): void {
     fakeEvaluateResponse([
         'is_spam' => true,
         'score' => 100,
@@ -251,7 +251,7 @@ it('stores is_spam using the api value when the score sits exactly on the thresh
     expect($stored['is_spam'])->toBeTrue();
 });
 
-it('lets a genuine submission through when dispatched to every registered listener', function () {
+it('lets a genuine submission through when dispatched to every registered listener', function (): void {
     fakeEvaluateResponse();
 
     $submission = makeFormSubmittedEvent(
@@ -266,7 +266,7 @@ it('lets a genuine submission through when dispatched to every registered listen
     Http::assertSentCount(1);
 });
 
-it('drops an identical repeat to the same form for the length of the duplicate window', function () {
+it('drops an identical repeat to the same form for the length of the duplicate window', function (): void {
     fakeEvaluateResponse();
 
     expect(submitForm())->toBeTrue();
@@ -278,7 +278,7 @@ it('drops an identical repeat to the same form for the length of the duplicate w
     Http::assertSentCount(1);
 });
 
-it('lets an identical repeat through once the duplicate window has passed', function () {
+it('lets an identical repeat through once the duplicate window has passed', function (): void {
     fakeEvaluateResponse();
 
     submitForm();
@@ -290,21 +290,21 @@ it('lets an identical repeat through once the duplicate window has passed', func
     Http::assertSentCount(2);
 });
 
-it('lets a different submission to the same form through', function () {
+it('lets a different submission to the same form through', function (): void {
     fakeEvaluateResponse();
 
     expect(submitForm(['message' => 'First enquiry']))->toBeTrue()
         ->and(submitForm(['message' => 'Second enquiry']))->toBeTrue();
 });
 
-it('lets the same submission to a different form through', function () {
+it('lets the same submission to a different form through', function (): void {
     fakeEvaluateResponse();
 
     expect(submitForm(formHandle: 'contact'))->toBeTrue()
         ->and(submitForm(formHandle: 'newsletter'))->toBeTrue();
 });
 
-it('never drops a submission when the duplicate window is zero', function () {
+it('never drops a submission when the duplicate window is zero', function (): void {
     config(['alt-riffraff.duplicate_window' => 0]);
     fakeEvaluateResponse();
 
@@ -312,7 +312,7 @@ it('never drops a submission when the duplicate window is zero', function () {
         ->and(submitForm())->toBeTrue();
 });
 
-it('never drops a repeat to a form listed in duplicate_window_except', function () {
+it('never drops a repeat to a form listed in duplicate_window_except', function (): void {
     config(['alt-riffraff.duplicate_window_except' => ['delivery_lookup']]);
     fakeEvaluateResponse();
 
@@ -320,7 +320,7 @@ it('never drops a repeat to a form listed in duplicate_window_except', function 
         ->and(submitForm(formHandle: 'delivery_lookup'))->toBeTrue();
 });
 
-it('drops an identical repeat even when no api credentials are configured', function () {
+it('drops an identical repeat even when no api credentials are configured', function (): void {
     config([
         'alt-riffraff.api_key' => '',
         'alt-riffraff.api_email' => '',
@@ -331,7 +331,7 @@ it('drops an identical repeat even when no api credentials are configured', func
         ->and(submitForm())->toBeFalse();
 });
 
-it('lets the submission through and logs a warning when RiffRaff cannot be reached', function () {
+it('lets the submission through and logs a warning when RiffRaff cannot be reached', function (): void {
     Log::spy();
     Http::fake(['https://api.riff-raff.test/api/evaluate' => Http::failedConnection()]);
 
@@ -345,7 +345,7 @@ it('lets the submission through and logs a warning when RiffRaff cannot be reach
         ->once();
 });
 
-it('lets the submission through when signing in cannot reach RiffRaff', function () {
+it('lets the submission through when signing in cannot reach RiffRaff', function (): void {
     config([
         'alt-riffraff.api_key' => '',
         'alt-riffraff.api_email' => 'site@example.test',
@@ -358,7 +358,7 @@ it('lets the submission through when signing in cannot reach RiffRaff', function
     Http::assertNotSent(fn (Request $request): bool => str_ends_with($request->url(), '/api/evaluate'));
 });
 
-it('lets the submission through and logs RiffRaff\'s message when the sign in is refused', function (int $status, string $message) {
+it('lets the submission through and logs RiffRaff\'s message when the sign in is refused', function (int $status, string $message): void {
     Log::spy();
     config([
         'alt-riffraff.api_key' => '',
@@ -384,7 +384,7 @@ it('lets the submission through and logs RiffRaff\'s message when the sign in is
     'route retired' => [410, 'Signing in with an email and password has been retired.'],
 ]);
 
-it('does not log the password when the sign in is refused', function () {
+it('does not log the password when the sign in is refused', function (): void {
     Log::spy();
     config([
         'alt-riffraff.api_key' => '',
@@ -416,7 +416,7 @@ function submitFromAddress(?string $address): void
     submitForm();
 }
 
-it('sends the sender IP address in the JSON body when the setting is on', function () {
+it('sends the sender IP address in the JSON body when the setting is on', function (): void {
     config(['alt-riffraff.send_ip' => true]);
     fakeEvaluateResponse();
 
@@ -428,7 +428,7 @@ it('sends the sender IP address in the JSON body when the setting is on', functi
         && collect($request->headers())->flatten()->every(fn (string $value): bool => ! str_contains($value, '203.0.113.7')));
 });
 
-it('sends no IP address by default', function () {
+it('sends no IP address by default', function (): void {
     fakeEvaluateResponse();
 
     submitFromAddress('203.0.113.7');
@@ -436,7 +436,7 @@ it('sends no IP address by default', function () {
     Http::assertSent(fn (Request $request): bool => ! array_key_exists('ip', $request->data()));
 });
 
-it('sends no IP address when the setting is off', function () {
+it('sends no IP address when the setting is off', function (): void {
     config(['alt-riffraff.send_ip' => false]);
     fakeEvaluateResponse();
 
@@ -445,7 +445,7 @@ it('sends no IP address when the setting is off', function () {
     Http::assertSent(fn (Request $request): bool => ! array_key_exists('ip', $request->data()));
 });
 
-it('sends no IP address when a config file published before the option has no entry for it', function () {
+it('sends no IP address when a config file published before the option has no entry for it', function (): void {
     $config = config('alt-riffraff');
     unset($config['send_ip']);
     config(['alt-riffraff' => $config]);
@@ -456,7 +456,7 @@ it('sends no IP address when a config file published before the option has no en
     Http::assertSent(fn (Request $request): bool => ! array_key_exists('ip', $request->data()));
 });
 
-it('sends no IP address when the setting is on but no address can be found', function () {
+it('sends no IP address when the setting is on but no address can be found', function (): void {
     config(['alt-riffraff.send_ip' => true]);
     fakeEvaluateResponse();
 
@@ -465,7 +465,7 @@ it('sends no IP address when the setting is on but no address can be found', fun
     Http::assertSent(fn (Request $request): bool => ! array_key_exists('ip', $request->data()));
 });
 
-it('sends no IP address when the address is not a valid one', function () {
+it('sends no IP address when the address is not a valid one', function (): void {
     config(['alt-riffraff.send_ip' => true]);
     fakeEvaluateResponse();
 
@@ -474,7 +474,7 @@ it('sends no IP address when the address is not a valid one', function () {
     Http::assertSent(fn (Request $request): bool => ! array_key_exists('ip', $request->data()));
 });
 
-it('sends the address the application resolves behind a trusted proxy', function () {
+it('sends the address the application resolves behind a trusted proxy', function (): void {
     config(['alt-riffraff.send_ip' => true]);
     fakeEvaluateResponse();
     $proxied = IncomingRequest::create('/contact', 'POST', server: [
@@ -493,7 +493,7 @@ it('sends the address the application resolves behind a trusted proxy', function
     Http::assertSent(fn (Request $request): bool => $request['ip'] === '198.51.100.23');
 });
 
-it('ignores a forwarded address from a proxy the application does not trust', function () {
+it('ignores a forwarded address from a proxy the application does not trust', function (): void {
     config(['alt-riffraff.send_ip' => true]);
     fakeEvaluateResponse();
     app()->instance('request', IncomingRequest::create('/contact', 'POST', server: [
@@ -506,7 +506,7 @@ it('ignores a forwarded address from a proxy the application does not trust', fu
     Http::assertSent(fn (Request $request): bool => $request['ip'] === '203.0.113.7');
 });
 
-it('uses the control panel setting when the environment does not set one', function () {
+it('uses the control panel setting when the environment does not set one', function (): void {
     Addon::get('alt-design/alt-riffraff')->settings()->set(['send_ip' => true])->save();
     fakeEvaluateResponse();
 
@@ -519,7 +519,7 @@ it('uses the control panel setting when the environment does not set one', funct
     }
 });
 
-it('lets the environment turn the setting off over the control panel', function () {
+it('lets the environment turn the setting off over the control panel', function (): void {
     Addon::get('alt-design/alt-riffraff')->settings()->set(['send_ip' => true])->save();
     config(['alt-riffraff.send_ip' => false]);
     fakeEvaluateResponse();
@@ -533,14 +533,14 @@ it('lets the environment turn the setting off over the control panel', function 
     }
 });
 
-it('still holds a spam submission when the IP address is sent', function () {
+it('still holds a spam submission when the IP address is sent', function (): void {
     config(['alt-riffraff.send_ip' => true]);
     fakeEvaluateResponse(['is_spam' => true, 'score' => 270, 'threshold' => 100]);
 
     expect(submitForm())->toBeFalse();
 });
 
-it('keeps the evaluation id with a held submission', function () {
+it('keeps the evaluation id with a held submission', function (): void {
     fakeEvaluateResponse(['is_spam' => true, 'score' => 270, 'evaluation_id' => 4821]);
 
     $event = makeFormSubmittedEvent(
@@ -557,7 +557,7 @@ it('keeps the evaluation id with a held submission', function () {
         ->and($stored['data'])->toBe(['message' => 'Buy viagra now']);
 });
 
-it('keeps no evaluation id with a held submission when the API sends none', function (array $reply) {
+it('keeps no evaluation id with a held submission when the API sends none', function (array $reply): void {
     fakeEvaluateResponse(['is_spam' => true, 'score' => 270, ...$reply]);
 
     $event = makeFormSubmittedEvent(
@@ -578,7 +578,7 @@ it('keeps no evaluation id with a held submission when the API sends none', func
     'text' => [['evaluation_id' => 'abc']],
 ]);
 
-it('keeps the evaluation id with a submission that is let through', function () {
+it('keeps the evaluation id with a submission that is let through', function (): void {
     fakeEvaluateResponse(['evaluation_id' => 4822]);
 
     $event = makeFormSubmittedEvent(
@@ -590,7 +590,7 @@ it('keeps the evaluation id with a submission that is let through', function () 
     expect((new FormSubmittedListener)->handle($event))->toBeTrue();
 });
 
-it('keeps the evaluation id through a real save and reload, out of the visible data', function () {
+it('keeps the evaluation id through a real save and reload, out of the visible data', function (): void {
     fakeEvaluateResponse(['evaluation_id' => 4823]);
 
     $form = RealForm::make('listener_persist')->title('Listener persist');
@@ -617,7 +617,7 @@ it('keeps the evaluation id through a real save and reload, out of the visible d
     }
 })->skip(! method_exists(Submission::class, 'isInternalKey'), 'This Statamic release does not keep underscore keys apart.');
 
-it('keeps nothing with a submission that is let through when the API sends no id', function (array $reply) {
+it('keeps nothing with a submission that is let through when the API sends no id', function (array $reply): void {
     fakeEvaluateResponse($reply);
 
     $event = makeFormSubmittedEvent(
@@ -633,7 +633,7 @@ it('keeps nothing with a submission that is let through when the API sends no id
     'zero' => [['evaluation_id' => 0]],
 ]);
 
-it('gives up on RiffRaff after the timeout rather than holding the submission', function () {
+it('gives up on RiffRaff after the timeout rather than holding the submission', function (): void {
     $timeouts = [];
     Http::fake(function (Request $request, array $options) use (&$timeouts) {
         $timeouts[] = $options['timeout'] ?? null;
@@ -646,7 +646,7 @@ it('gives up on RiffRaff after the timeout rather than holding the submission', 
     expect($timeouts)->toBe([RiffRaff::TIMEOUT_SECONDS]);
 });
 
-it('gives up on signing in after the timeout', function () {
+it('gives up on signing in after the timeout', function (): void {
     config([
         'alt-riffraff.api_key' => '',
         'alt-riffraff.api_email' => 'site@example.test',

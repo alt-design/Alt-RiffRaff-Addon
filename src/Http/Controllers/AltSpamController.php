@@ -367,7 +367,7 @@ class AltSpamController
 
     private function isEmptyValue(mixed $value): bool
     {
-        return $value === null || $value === '' || $value === [];
+        return in_array($value, [null, '', []], true);
     }
 
     /**

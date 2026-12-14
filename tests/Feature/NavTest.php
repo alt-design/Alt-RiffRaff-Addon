@@ -34,7 +34,7 @@ function altToolsGroup(string $name): ?NavItem
     return collect($section['items'] ?? [])->first(fn (NavItem $item) => $item->display() === $name);
 }
 
-it('lists RiffRaff in the Spam group under Alt Tools', function () {
+it('lists RiffRaff in the Spam group under Alt Tools', function (): void {
     $this->actingAs(User::make()->id('nav-test')->makeSuper());
 
     $group = altToolsGroup('Spam');
@@ -43,7 +43,7 @@ it('lists RiffRaff in the Spam group under Alt Tools', function () {
         ->and($group->children()->map->display()->all())->toContain('RiffRaff');
 });
 
-it('links the Spam group to one of its pages', function () {
+it('links the Spam group to one of its pages', function (): void {
     $this->actingAs(User::make()->id('nav-test')->makeSuper());
 
     $group = altToolsGroup('Spam');
@@ -51,7 +51,7 @@ it('links the Spam group to one of its pages', function () {
     expect($group->url())->toBe($group->children()->first()->url());
 });
 
-it('uses icons that exist in the running Statamic version', function () {
+it('uses icons that exist in the running Statamic version', function (): void {
     $this->actingAs(User::make()->id('nav-test')->makeSuper());
 
     $group = altToolsGroup('Spam');
@@ -61,7 +61,7 @@ it('uses icons that exist in the running Statamic version', function () {
     );
 });
 
-it('leaves RiffRaff out of the core Tools section', function () {
+it('leaves RiffRaff out of the core Tools section', function (): void {
     $this->actingAs(User::make()->id('nav-test')->makeSuper());
 
     $tools = navSections()->firstWhere('display', 'Tools');
@@ -70,7 +70,7 @@ it('leaves RiffRaff out of the core Tools section', function () {
         ->and(collect($tools['items'])->map->display()->all())->not->toContain('RiffRaff');
 });
 
-it('shows no Alt Tools section to a user without the permission', function () {
+it('shows no Alt Tools section to a user without the permission', function (): void {
     $this->actingAs(User::make()->id('nav-editor'));
 
     expect(navSections()->firstWhere('display', 'Alt Tools'))->toBeNull();
