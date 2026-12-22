@@ -22,10 +22,14 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Statamic\Contracts\Forms\Form as FormContract;
+use Statamic\Events\SubmissionCreated;
 use Statamic\Facades\Form;
+use Statamic\Facades\Site;
 use Statamic\Facades\User;
 use Statamic\Facades\YAML;
 use Statamic\Filesystem\Manager;
+use Statamic\Forms\SendEmails;
 use Statamic\Forms\Submission;
 use Statamic\Policies\FormSubmissionPolicy;
 
@@ -108,7 +112,7 @@ class AltSpamController
             return redirect(cp_route('riffraff.index'))->with('riffraff_error', 'That form no longer exists, so the submission could not be released.');
         }
 
-        (new Submission)->form($form)->data(collect($submission['data'] ?? []))->save();
+        $this->release($form, (array) ($submission['data'] ?? []));
 
         $manager->disk()->delete($path);
 
@@ -119,6 +123,36 @@ class AltSpamController
         );
 
         return $this->releasedRedirect($report);
+    }
+
+    /**
+     * Finish the submission as Statamic would have done had it not been held: add it to
+     * the form's submissions, where the form keeps them, and send the form's emails.
+     *
+     * This does not fire FormSubmitted, so the submission is not checked a second time.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function release(FormContract $form, array $data): void
+    {
+        // Statamic's own markers for a submission in progress or marked as spam, which
+        // are held along with the visitor's answers.
+        $released = (new Submission)->form($form)->data(collect($data)->except(['_partial', '_marked_spam_at']));
+
+        // Statamic 6.44 and later: a submission is saved and its emails sent as it is finalised.
+        if (method_exists($released, 'finalize')) {
+            $released->asPartial()->finalize();
+
+            return;
+        }
+
+        if ($form->store()) {
+            $released->save();
+        } else {
+            SubmissionCreated::dispatch($released);
+        }
+
+        SendEmails::dispatch($released, Site::default());
     }
 
     private function releasedRedirect(ReportResult $report): RedirectResponse

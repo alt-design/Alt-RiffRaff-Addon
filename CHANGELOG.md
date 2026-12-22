@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [Unreleased]
+
+### Fixed
+
+- Releasing a held submission now sends the form's notification emails, so whoever receives enquiries is told about it. Before, on Statamic 6.44 and later, the submission was added to the form but no email went out, and it could be saved as still in progress and left off the form's list.
+- A form set not to store submissions no longer stores one when it is released. The emails are still sent.
+
 ## [1.6.0] - 2026-11-06
 
 ### Changed
