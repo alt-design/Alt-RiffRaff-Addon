@@ -114,7 +114,17 @@ class AltSpamController
             return redirect(cp_route('riffraff.index'))->with('riffraff_error', 'That form no longer exists, so the submission could not be released.');
         }
 
-        $this->release($form, (array) ($submission['data'] ?? []), (array) ($submission['uploads'] ?? []));
+        $uploads = (array) ($submission['uploads'] ?? []);
+        $missingFields = array_diff(array_keys($uploads), HeldUploads::fieldHandles($form));
+
+        if ($missingFields !== []) {
+            return redirect(cp_route('riffraff.index'))->with(
+                'riffraff_error',
+                'This submission has a file for a field the form no longer has, so it could not be released. Field: ' . implode(', ', $missingFields) . '.'
+            );
+        }
+
+        $this->release($form, (array) ($submission['data'] ?? []), $uploads);
 
         $this->discard($manager, $path, $submission);
 

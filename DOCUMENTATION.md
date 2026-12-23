@@ -215,7 +215,7 @@ Held submissions never reach the form's usual submissions list until they're rel
 
 Held submissions contain whatever the visitor typed, which may include personal data. If the site's `content/` directory is committed to git, or Statamic's git automation is on, add `content/riffraff` to `.gitignore` so held spam is not committed. The files are kept outside `content/`, so they are not committed either.
 
-If a file cannot be copied, the submission is still held and a warning is logged, `RiffRaff could not keep a file sent with a held form submission`, with the form and field but not the file's name. Files are kept until the submission is released or deleted in the control panel. Deleting the YAML file by hand leaves them behind. A file that is missing when the submission is released is left out of it.
+If a file cannot be copied, the submission is still held and a warning is logged, `RiffRaff could not keep a file sent with a held form submission`, with the form and field but not the file's name. Files are kept until the submission is released or deleted in the control panel. Deleting the YAML file by hand leaves them behind. A file that is missing when the submission is released is left out of it. If the form no longer has the field a file was sent to, the submission is not released and nothing is deleted.
 
 ### Finding held submissions
 

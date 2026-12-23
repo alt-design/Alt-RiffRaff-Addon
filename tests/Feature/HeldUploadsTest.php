@@ -174,6 +174,37 @@ it('releases a submission whose file is gone without naming a file', function ()
         ->and($released->get('cv'))->toBeNull();
 });
 
+it('keeps a held submission whose file has no field to go back to', function (): void {
+    vacancyForm();
+    $held = holdApplication($this, cv());
+    $held['uploads'] = ['old_cv' => $held['uploads']['cv']];
+    File::put(File::files(base_path('content/riffraff'))[0]->getPathname(), YAML::dump($held));
+
+    $this->actingAs($this->user)
+        ->post(cp_route('riffraff.store', ['id' => $held['id']]))
+        ->assertSessionHas('riffraff_error', 'This submission has a file for a field the form no longer has, so it could not be released. Field: old_cv.');
+
+    expect(heldFiles())->toHaveCount(1)
+        ->and(File::files(base_path('content/riffraff')))->toHaveCount(1)
+        ->and(Form::find('vacancy')->submissions())->toBeEmpty();
+});
+
+it('keeps a held submission whose file cannot be read', function (): void {
+    vacancyForm();
+    $held = holdApplication($this, cv());
+    $disk = Mockery::mock(Storage::disk('local'))->makePartial();
+    $disk->shouldReceive('readStream')->andReturnNull();
+    Storage::set('local', $disk);
+
+    $this->actingAs($this->user)
+        ->post(cp_route('riffraff.store', ['id' => $held['id']]))
+        ->assertServerError();
+
+    expect(heldFiles())->toHaveCount(1)
+        ->and(File::files(base_path('content/riffraff')))->toHaveCount(1)
+        ->and(Form::find('vacancy')->submissions())->toBeEmpty();
+});
+
 it('says on the review page that the file is kept', function (): void {
     vacancyForm();
     $held = holdApplication($this, cv());
@@ -215,6 +246,17 @@ it('does not keep a file the visitor only named', function (array $field, string
     'a file in the asset container' => [['type' => 'assets', 'container' => 'cvs'], 'cv.pdf'],
 ]);
 
+it('keeps only the file sent when a file name is typed next to it', function (string $type): void {
+    vacancyForm(['type' => $type, 'container' => 'cvs']);
+    Storage::disk('cvs')->put('private.pdf', 'not theirs');
+    Storage::disk('local')->put('statamic/file-uploads/private.pdf', 'not theirs');
+
+    holdApplication($this, [cv(), 'private.pdf']);
+
+    expect(heldFiles())->toHaveCount(1)
+        ->and(Storage::disk('local')->get(heldFiles()[0]))->toBe('ten years of joinery');
+})->with(['assets', 'files']);
+
 it('keeps a file with two dots in its name', function (): void {
     vacancyForm();
     holdApplication($this, cv('final..cv.pdf'));
@@ -229,4 +271,15 @@ it('checks each submission once', function (): void {
     );
 
     expect($listeners)->toHaveCount(1);
+});
+
+it('still holds a submission when the upload disk fails', function (): void {
+    Log::spy();
+    vacancyForm();
+    $submission = Form::find('vacancy')->makeSubmission()->data(['cv' => 'cv.pdf']);
+    Storage::shouldReceive('disk')->andThrow(new RuntimeException('disk unavailable'));
+
+    expect(HeldUploads::keep($submission))->toBeEmpty();
+
+    Log::shouldHaveReceived('warning')->once();
 });

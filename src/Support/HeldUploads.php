@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use RuntimeException;
 use Statamic\Contracts\Forms\Form;
 use Statamic\Contracts\Forms\Submission;
 use Statamic\Facades\Asset;
@@ -56,7 +57,6 @@ class HeldUploads
 
         try {
             $files = collect($uploads)
-                ->only(self::fieldHandles($submission->form()))
                 ->map(fn (array $paths): array => self::uploadedFiles($paths, $folder))
                 ->filter()
                 ->all();
@@ -111,9 +111,9 @@ class HeldUploads
 
     private static function keepFile(Submission $submission, Field $field, string $value, int $index): ?string
     {
-        $copy = implode('/', [self::folder($submission->id()), $field->handle(), $index, basename($value)]);
+        $copy = implode('/', [self::folder($submission->id()), $field->handle(), $index, Str::random(16), basename($value)]);
 
-        if (self::wasUploaded($submission, $field, $value) && rescue(fn (): bool => self::copy($field, $value, $copy), false)) {
+        if (rescue(fn (): bool => self::wasUploaded($submission, $field, $value) && self::copy($field, $value, $copy), false)) {
             return $copy;
         }
 
@@ -188,7 +188,8 @@ class HeldUploads
             ->filter(fn (string $path): bool => self::disk()->exists($path))
             ->map(function (string $path) use ($folder): UploadedFile {
                 $local = $folder . '/' . Str::random(16);
-                File::put($local, self::disk()->readStream($path));
+                File::put($local, self::disk()->readStream($path)
+                    ?? throw new RuntimeException('A file kept with a held submission could not be read.'));
 
                 return new UploadedFile($local, basename($path), File::mimeType($local) ?: null, null, true);
             })
