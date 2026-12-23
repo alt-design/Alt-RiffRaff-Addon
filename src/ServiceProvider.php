@@ -7,12 +7,9 @@ namespace AltDesign\RiffRaff;
 use AltDesign\RiffRaff\Actions\ReportAsSpam;
 use AltDesign\RiffRaff\Console\Commands\ConnectCommand;
 use AltDesign\RiffRaff\Console\Commands\StatusCommand;
-use AltDesign\RiffRaff\Listeners\FormSubmittedListener;
 use AltDesign\RiffRaff\Support\AltToolsNav;
 use AltDesign\RiffRaff\Support\FormTiming;
 use Closure;
-use Illuminate\Support\Facades\Event;
-use Statamic\Events\FormSubmitted;
 use Statamic\Facades\CP\Nav;
 use Statamic\Facades\Permission;
 use Statamic\Forms\Tags as FormTags;
@@ -48,7 +45,6 @@ class ServiceProvider extends AddonServiceProvider
         $this->setupPublishables();
         $this->addToNav();
         $this->registerPermissions();
-        $this->registerEvents();
         $this->registerFormTimingField();
     }
 
@@ -61,14 +57,6 @@ class ServiceProvider extends AddonServiceProvider
 
             return $next($payload);
         });
-    }
-
-    private function registerEvents(): void
-    {
-        Event::listen(
-            FormSubmitted::class,
-            FormSubmittedListener::class,
-        );
     }
 
     private function registerPermissions(): void

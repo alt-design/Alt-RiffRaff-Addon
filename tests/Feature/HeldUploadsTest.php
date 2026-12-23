@@ -1,0 +1,213 @@
+<?php
+
+declare(strict_types=1);
+
+use AltDesign\RiffRaff\Listeners\FormSubmittedListener;
+use AltDesign\RiffRaff\Support\HeldUploads;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
+use Statamic\Events\FormSubmitted;
+use Statamic\Facades\AssetContainer;
+use Statamic\Facades\Blueprint;
+use Statamic\Facades\Form;
+use Statamic\Facades\User;
+use Statamic\Facades\YAML;
+
+// Statamic deletes a submission's uploads the moment it is turned away, so these go through
+// its own form route: only that shows a file surviving being held.
+beforeEach(function (): void {
+    config([
+        'alt-riffraff.api_base_url' => 'https://api.riff-raff.test',
+        'alt-riffraff.api_key' => '17|abc123',
+        'mail.default' => 'array',
+    ]);
+
+    Http::fake([
+        'https://api.riff-raff.test/api/report' => Http::response(['evaluation' => 'recorded', 'shared_learning' => 'removed']),
+        'https://api.riff-raff.test/api/evaluate' => Http::response(['is_spam' => true, 'score' => 270, 'threshold' => 100]),
+    ]);
+
+    Storage::fake('local');
+    Storage::fake('cvs');
+
+    AssetContainer::make('cvs')->disk('cvs')->save();
+
+    $this->user = User::make()->makeSuper()->save();
+
+    File::deleteDirectory(base_path('content/riffraff'));
+});
+
+afterEach(function (): void {
+    File::deleteDirectory(base_path('content/riffraff'));
+
+    Form::find('vacancy')?->submissions()->each->delete();
+    Form::find('vacancy')?->delete();
+    Blueprint::find('forms.vacancy')?->delete();
+    AssetContainer::find('cvs')?->delete();
+});
+
+/**
+ * @param  array<string, mixed>  $cvField
+ */
+function vacancyForm(array $cvField): void
+{
+    Blueprint::make('vacancy')->setNamespace('forms')->setContents(['fields' => [
+        ['handle' => 'name', 'field' => ['type' => 'text']],
+        ['handle' => 'cv', 'field' => $cvField],
+    ]])->save();
+
+    Form::make('vacancy')
+        ->title('Vacancy')
+        ->email([['to' => 'jobs@example.com', 'subject' => 'New application', 'attachments' => true]])
+        ->save();
+}
+
+/**
+ * @return array<string, mixed>
+ */
+function holdApplication(mixed $test, mixed $cv): array
+{
+    $test->withHeader('Content-Type', 'multipart/form-data')
+        ->post(route('statamic.forms.submit', 'vacancy'), ['name' => 'Jane', 'cv' => $cv])
+        ->assertRedirect()
+        ->assertSessionHas('form.vacancy.success');
+
+    $held = File::files(base_path('content/riffraff'));
+
+    expect($held)->toHaveCount(1)
+        ->and(Form::find('vacancy')->submissions())->toBeEmpty();
+
+    return YAML::parse($held[0]->getContents());
+}
+
+function cv(string $name = 'cv.pdf', string $contents = 'ten years of joinery'): UploadedFile
+{
+    return UploadedFile::fake()->createWithContent($name, $contents);
+}
+
+/**
+ * @return array<int, string>
+ */
+function heldFiles(): array
+{
+    return Storage::disk('local')->allFiles('riffraff/held');
+}
+
+it('puts a file back in its asset container when the submission is released', function (): void {
+    vacancyForm(['type' => 'assets', 'container' => 'cvs', 'max_files' => 1]);
+    $held = holdApplication($this, cv());
+
+    expect(Storage::disk('cvs')->allFiles())->not->toContain('cv.pdf')
+        ->and(heldFiles())->toHaveCount(1);
+
+    $this->actingAs($this->user)
+        ->post(cp_route('riffraff.store', ['id' => $held['id']]))
+        ->assertSessionHas('riffraff_success');
+
+    $submissions = Form::find('vacancy')->submissions();
+
+    expect($submissions)->toHaveCount(1)
+        ->and($submissions->first()->get('name'))->toBe('Jane')
+        ->and($submissions->first()->get('cv'))->toBe('cv.pdf')
+        ->and(Storage::disk('cvs')->get('cv.pdf'))->toBe('ten years of joinery')
+        ->and(heldFiles())->toBeEmpty();
+});
+
+it('puts back every file sent to a field that takes several', function (): void {
+    vacancyForm(['type' => 'assets', 'container' => 'cvs']);
+    $held = holdApplication($this, [cv('cv.pdf', 'the cv'), cv('letter.pdf', 'the letter')]);
+
+    $this->actingAs($this->user)->post(cp_route('riffraff.store', ['id' => $held['id']]));
+
+    expect(Form::find('vacancy')->submissions()->first()->get('cv'))->toBe(['cv.pdf', 'letter.pdf'])
+        ->and(Storage::disk('cvs')->get('cv.pdf'))->toBe('the cv')
+        ->and(Storage::disk('cvs')->get('letter.pdf'))->toBe('the letter');
+});
+
+it('attaches a file the form only emails, then clears it away', function (): void {
+    vacancyForm(['type' => 'files', 'max_files' => 1]);
+    $held = holdApplication($this, cv());
+
+    // Statamic 5 leaves its own temporary copy behind when a submission is turned away.
+    $leftByStatamic = array_values(array_diff(Storage::disk('local')->allFiles(), heldFiles()));
+
+    $this->actingAs($this->user)->post(cp_route('riffraff.store', ['id' => $held['id']]));
+
+    $messages = Mail::mailer('array')->getSymfonyTransport()->messages();
+    $attachments = $messages->first()?->getOriginalMessage()->getAttachments() ?? [];
+
+    expect($messages)->toHaveCount(1)
+        ->and($attachments)->toHaveCount(1)
+        ->and($attachments[0]->getBody())->toBe('ten years of joinery')
+        ->and($attachments[0]->getFilename())->toBe('cv.pdf')
+        ->and(Storage::disk('local')->allFiles())->toBe($leftByStatamic);
+});
+
+it('deletes the files with the held submission', function (): void {
+    vacancyForm(['type' => 'assets', 'container' => 'cvs', 'max_files' => 1]);
+    $held = holdApplication($this, cv());
+
+    expect(heldFiles())->toHaveCount(1);
+
+    $this->actingAs($this->user)->delete(cp_route('riffraff.destroy', ['id' => $held['id']]));
+
+    expect(heldFiles())->toBeEmpty();
+});
+
+it('deletes the files when every held submission is deleted', function (): void {
+    vacancyForm(['type' => 'assets', 'container' => 'cvs', 'max_files' => 1]);
+    holdApplication($this, cv());
+
+    expect(heldFiles())->toHaveCount(1);
+
+    $this->actingAs($this->user)->delete(cp_route('riffraff.destroyAll'));
+
+    expect(heldFiles())->toBeEmpty();
+});
+
+it('says on the review page that the file is kept', function (): void {
+    vacancyForm(['type' => 'assets', 'container' => 'cvs', 'max_files' => 1]);
+    $held = holdApplication($this, cv());
+
+    $this->actingAs($this->user)
+        ->get(cp_route('riffraff.show', ['id' => $held['id']]))
+        ->assertOk()
+        ->assertSee('The file sent with this submission has been kept.');
+});
+
+it('leaves the review page alone when no file was sent', function (): void {
+    vacancyForm(['type' => 'assets', 'container' => 'cvs', 'max_files' => 1]);
+    $held = holdApplication($this, null);
+
+    $this->actingAs($this->user)
+        ->get(cp_route('riffraff.show', ['id' => $held['id']]))
+        ->assertOk()
+        ->assertDontSee('has been kept.');
+});
+
+it('does not keep a file the visitor only named', function (string $value): void {
+    Log::spy();
+    vacancyForm(['type' => 'files', 'max_files' => 1]);
+    Storage::disk('local')->put('private.txt', 'not theirs');
+
+    $submission = Form::find('vacancy')->makeSubmission()->data(['cv' => $value]);
+
+    expect(HeldUploads::keep($submission))->toBeEmpty()
+        ->and(heldFiles())->toBeEmpty();
+
+    Log::shouldHaveReceived('warning')->once();
+})->with(['a path upwards' => '../../private.txt', 'a file that is not there' => 'missing/cv.pdf']);
+
+it('checks each submission once', function (): void {
+    $listeners = array_filter(
+        Event::getRawListeners()[FormSubmitted::class] ?? [],
+        fn (mixed $listener): bool => $listener === FormSubmittedListener::class,
+    );
+
+    expect($listeners)->toHaveCount(1);
+});

@@ -209,10 +209,13 @@ When RiffRaff flags a submission as spam, the addon:
 
 1. Stops the submission being saved as a normal Statamic form submission.
 2. Writes it, along with the spam score, threshold and the reasons RiffRaff gave for flagging it, to a YAML file under `content/riffraff/` in the site's content storage.
+3. Copies any files sent with it to `riffraff/held/` on the disk Statamic uses for temporary uploads. That is the private `local` disk unless the site sets `statamic.system.file_uploads_disk`.
 
 Held submissions never reach the form's usual submissions list until they're released.
 
-Held submissions contain whatever the visitor typed, which may include personal data. If the site's `content/` directory is committed to git, or Statamic's git automation is on, add `content/riffraff` to `.gitignore` so held spam is not committed.
+Held submissions contain whatever the visitor typed, which may include personal data. If the site's `content/` directory is committed to git, or Statamic's git automation is on, add `content/riffraff` to `.gitignore` so held spam is not committed. The files are kept outside `content/`, so they are not committed either.
+
+If a file cannot be copied, the submission is still held and a warning is logged, `RiffRaff could not keep a file sent with a held form submission`, with the form and field but not the file's name. Files are kept until the submission is released or deleted in the control panel. Deleting the YAML file by hand leaves them behind.
 
 ### Finding held submissions
 
@@ -222,7 +225,7 @@ Each entry shows a preview of the submission along with its spam score and the r
 
 ### Releasing a false positive
 
-Use **Not spam**, on the RiffRaff listing or when you open a held submission. This saves the submission as a normal Statamic form submission, exactly as if RiffRaff had not flagged it, removes it from the held queue, and tells RiffRaff it got this one wrong.
+Use **Not spam**, on the RiffRaff listing or when you open a held submission. This saves the submission as a normal Statamic form submission, exactly as if RiffRaff had not flagged it, removes it from the held queue, and tells RiffRaff it got this one wrong. Files sent with it go through Statamic's own upload handling again, so they end up in the form's asset container or attached to its emails as usual.
 
 The page then says what RiffRaff did with the report: it recorded it, it had already been told, or it already agreed. It also says what happened to the message in shared learning, RiffRaff's list of messages your team has marked as spam: removed, already absent, not kept because shared learning is off for your team, and so on. The release does not depend on the report. If RiffRaff cannot be reached, does not recognise the check, or is limiting reports (30 a minute), the submission is still released and the page shows a warning with the reason.
 
@@ -238,7 +241,7 @@ Reporting does not delete the submission or mark it as spam in Statamic. Do that
 
 ### Deleting held submissions
 
-A held submission can be deleted individually from its listing, or all held submissions can be cleared at once from the RiffRaff listing.
+A held submission can be deleted individually from its listing, or all held submissions can be cleared at once from the RiffRaff listing. The files sent with a submission are deleted with it.
 
 ## What data leaves the site
 

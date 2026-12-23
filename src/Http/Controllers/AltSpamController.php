@@ -8,6 +8,7 @@ use AltDesign\RiffRaff\Reports\Reporter;
 use AltDesign\RiffRaff\Reports\ReportResult;
 use AltDesign\RiffRaff\Reports\Verdict;
 use AltDesign\RiffRaff\Support\EvaluationRecord;
+use AltDesign\RiffRaff\Support\HeldUploads;
 use AltDesign\RiffRaff\Support\RiffRaff;
 use AltDesign\RiffRaff\Support\SignInRefused;
 use AltDesign\RiffRaff\Support\SubmissionContent;
@@ -90,6 +91,7 @@ class AltSpamController
             'submission' => $submission,
             'form' => Form::find($submission['form_slug']),
             'fields' => $this->humaniseFields($submission['data']),
+            'keptFiles' => count(Arr::flatten((array) ($data['uploads'] ?? []))),
             'raw' => TemplateGuard::breakMustaches(json_encode($submission['data'], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) ?: '{}'),
         ]);
     }
@@ -112,9 +114,10 @@ class AltSpamController
             return redirect(cp_route('riffraff.index'))->with('riffraff_error', 'That form no longer exists, so the submission could not be released.');
         }
 
-        $this->release($form, (array) ($submission['data'] ?? []));
+        $this->release($form, (array) ($submission['data'] ?? []), (array) ($submission['uploads'] ?? []));
 
         $manager->disk()->delete($path);
+        HeldUploads::delete($id);
 
         $report = Reporter::report(
             Verdict::NotSpam,
@@ -132,12 +135,15 @@ class AltSpamController
      * This does not fire FormSubmitted, so the submission is not checked a second time.
      *
      * @param  array<string, mixed>  $data
+     * @param  array<string, array<int, string>>  $uploads
      */
-    private function release(FormContract $form, array $data): void
+    private function release(FormContract $form, array $data, array $uploads): void
     {
         // Statamic's own markers for a submission in progress or marked as spam, which
         // are held along with the visitor's answers.
         $released = (new Submission)->form($form)->data(collect($data)->except(['_partial', '_marked_spam_at']));
+
+        HeldUploads::restore($released, $uploads);
 
         // Statamic 6.44 and later: a submission is saved and its emails sent as it is finalised.
         if (method_exists($released, 'finalize')) {
@@ -178,6 +184,7 @@ class AltSpamController
             abort_unless($this->allows('delete', (string) ($data['form_slug'] ?? '')), 403);
 
             $manager->disk()->delete($path);
+            HeldUploads::delete($id);
         }
 
         return redirect(cp_route('riffraff.index'))->with('riffraff_success', 'Submission deleted.');
@@ -192,6 +199,7 @@ class AltSpamController
 
             if ($this->allows('delete', (string) ($data['form_slug'] ?? ''))) {
                 $manager->disk()->delete($path);
+                HeldUploads::delete(basename((string) $path, '.yaml'));
             }
         }
 

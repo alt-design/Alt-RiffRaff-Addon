@@ -10,6 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Releasing a held submission now sends the form's notification emails, so whoever receives enquiries is told about it. Before, on Statamic 6.44 and later, the submission was added to the form but no email went out, and it could be saved as still in progress and left off the form's list.
 - A form set not to store submissions no longer stores one when it is released. The emails are still sent.
+- Files sent with a submission are kept while it is held, and go with it when it is released. Before, Statamic deleted them as the submission was held, so a job application wrongly marked as spam lost its CV. Deleting a held submission deletes its files. A submission held before this release has already lost its files.
+- The form listener is registered once instead of twice. Nothing it did was affected.
 
 ## [1.6.0] - 2026-11-06
 
