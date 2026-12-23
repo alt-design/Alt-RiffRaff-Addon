@@ -54,7 +54,7 @@ afterEach(function (): void {
 /**
  * @param  array<string, mixed>  $cvField
  */
-function vacancyForm(array $cvField): void
+function vacancyForm(array $cvField = ['type' => 'assets', 'container' => 'cvs', 'max_files' => 1]): void
 {
     Blueprint::make('vacancy')->setNamespace('forms')->setContents(['fields' => [
         ['handle' => 'name', 'field' => ['type' => 'text']],
@@ -99,7 +99,7 @@ function heldFiles(): array
 }
 
 it('puts a file back in its asset container when the submission is released', function (): void {
-    vacancyForm(['type' => 'assets', 'container' => 'cvs', 'max_files' => 1]);
+    vacancyForm();
     $held = holdApplication($this, cv());
 
     expect(Storage::disk('cvs')->allFiles())->not->toContain('cv.pdf')
@@ -148,52 +148,59 @@ it('attaches a file the form only emails, then clears it away', function (): voi
         ->and(Storage::disk('local')->allFiles())->toBe($leftByStatamic);
 });
 
-it('deletes the files with the held submission', function (): void {
-    vacancyForm(['type' => 'assets', 'container' => 'cvs', 'max_files' => 1]);
+it('deletes the files with the held submission', function (string $route): void {
+    vacancyForm();
     $held = holdApplication($this, cv());
 
     expect(heldFiles())->toHaveCount(1);
 
-    $this->actingAs($this->user)->delete(cp_route('riffraff.destroy', ['id' => $held['id']]));
+    $this->actingAs($this->user)->delete(cp_route($route, $route === 'riffraff.destroy' ? ['id' => $held['id']] : []));
 
     expect(heldFiles())->toBeEmpty();
-});
+})->with(['on its own' => 'riffraff.destroy', 'with all the others' => 'riffraff.destroyAll']);
 
-it('deletes the files when every held submission is deleted', function (): void {
-    vacancyForm(['type' => 'assets', 'container' => 'cvs', 'max_files' => 1]);
-    holdApplication($this, cv());
+it('releases a submission whose file is gone without naming a file', function (): void {
+    vacancyForm();
+    $held = holdApplication($this, cv());
+    Storage::disk('local')->deleteDirectory('riffraff/held');
 
-    expect(heldFiles())->toHaveCount(1);
+    $this->actingAs($this->user)
+        ->post(cp_route('riffraff.store', ['id' => $held['id']]))
+        ->assertSessionHas('riffraff_success');
 
-    $this->actingAs($this->user)->delete(cp_route('riffraff.destroyAll'));
+    $released = Form::find('vacancy')->submissions()->first();
 
-    expect(heldFiles())->toBeEmpty();
+    expect($released->get('name'))->toBe('Jane')
+        ->and($released->get('cv'))->toBeNull();
 });
 
 it('says on the review page that the file is kept', function (): void {
-    vacancyForm(['type' => 'assets', 'container' => 'cvs', 'max_files' => 1]);
+    vacancyForm();
     $held = holdApplication($this, cv());
 
     $this->actingAs($this->user)
         ->get(cp_route('riffraff.show', ['id' => $held['id']]))
         ->assertOk()
-        ->assertSee('The file sent with this submission has been kept.');
+        ->assertSee('Files kept with this submission: 1.');
 });
 
 it('leaves the review page alone when no file was sent', function (): void {
-    vacancyForm(['type' => 'assets', 'container' => 'cvs', 'max_files' => 1]);
+    vacancyForm();
     $held = holdApplication($this, null);
 
     $this->actingAs($this->user)
         ->get(cp_route('riffraff.show', ['id' => $held['id']]))
         ->assertOk()
-        ->assertDontSee('has been kept.');
+        ->assertDontSee('Files kept with this submission');
 });
 
-it('does not keep a file the visitor only named', function (string $value): void {
+it('does not keep a file the visitor only named', function (array $field, string $value): void {
     Log::spy();
-    vacancyForm(['type' => 'files', 'max_files' => 1]);
+    vacancyForm($field);
     Storage::disk('local')->put('private.txt', 'not theirs');
+    Storage::disk('local')->put('statamic/file-uploads/someone-else/cv.pdf', 'not theirs');
+    Storage::disk('local')->put('statamic/form-uploads/someone-else/cv/cv.pdf', 'not theirs');
+    Storage::disk('cvs')->put('cv.pdf', 'not theirs');
 
     $submission = Form::find('vacancy')->makeSubmission()->data(['cv' => $value]);
 
@@ -201,7 +208,19 @@ it('does not keep a file the visitor only named', function (string $value): void
         ->and(heldFiles())->toBeEmpty();
 
     Log::shouldHaveReceived('warning')->once();
-})->with(['a path upwards' => '../../private.txt', 'a file that is not there' => 'missing/cv.pdf']);
+})->with([
+    'a path upwards' => [['type' => 'files'], '../../private.txt'],
+    'another temporary upload' => [['type' => 'files'], 'someone-else/cv.pdf'],
+    'another submission\'s upload' => [['type' => 'files'], 'someone-else/cv/cv.pdf'],
+    'a file in the asset container' => [['type' => 'assets', 'container' => 'cvs'], 'cv.pdf'],
+]);
+
+it('keeps a file with two dots in its name', function (): void {
+    vacancyForm();
+    holdApplication($this, cv('final..cv.pdf'));
+
+    expect(heldFiles())->toHaveCount(1);
+});
 
 it('checks each submission once', function (): void {
     $listeners = array_filter(

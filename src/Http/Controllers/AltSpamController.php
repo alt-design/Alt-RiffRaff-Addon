@@ -116,8 +116,7 @@ class AltSpamController
 
         $this->release($form, (array) ($submission['data'] ?? []), (array) ($submission['uploads'] ?? []));
 
-        $manager->disk()->delete($path);
-        HeldUploads::delete($id);
+        $this->discard($manager, $path, $submission);
 
         $report = Reporter::report(
             Verdict::NotSpam,
@@ -139,9 +138,11 @@ class AltSpamController
      */
     private function release(FormContract $form, array $data, array $uploads): void
     {
-        // Statamic's own markers for a submission in progress or marked as spam, which
-        // are held along with the visitor's answers.
-        $released = (new Submission)->form($form)->data(collect($data)->except(['_partial', '_marked_spam_at']));
+        // Statamic's own markers for a submission in progress or marked as spam, which are
+        // held along with the visitor's answers, and the names of files Statamic has deleted.
+        $released = (new Submission)->form($form)->data(
+            collect($data)->except(['_partial', '_marked_spam_at', ...HeldUploads::fieldHandles($form)])
+        );
 
         HeldUploads::restore($released, $uploads);
 
@@ -183,8 +184,7 @@ class AltSpamController
             $data = YAML::parse((string) $manager->disk()->get($path));
             abort_unless($this->allows('delete', (string) ($data['form_slug'] ?? '')), 403);
 
-            $manager->disk()->delete($path);
-            HeldUploads::delete($id);
+            $this->discard($manager, $path, $data);
         }
 
         return redirect(cp_route('riffraff.index'))->with('riffraff_success', 'Submission deleted.');
@@ -198,12 +198,23 @@ class AltSpamController
             $data = YAML::parse((string) $manager->disk()->get($path));
 
             if ($this->allows('delete', (string) ($data['form_slug'] ?? ''))) {
-                $manager->disk()->delete($path);
-                HeldUploads::delete(basename((string) $path, '.yaml'));
+                $this->discard($manager, $path, $data);
             }
         }
 
         return redirect(cp_route('riffraff.index'))->with('riffraff_success', 'All held submissions deleted.');
+    }
+
+    /**
+     * @param  array<string, mixed>  $held
+     */
+    private function discard(Manager $manager, string $path, array $held): void
+    {
+        $manager->disk()->delete($path);
+
+        if (! empty($held['uploads'])) {
+            HeldUploads::delete(basename($path, '.yaml'));
+        }
     }
 
     /**

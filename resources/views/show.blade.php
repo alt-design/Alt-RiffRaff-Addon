@@ -65,7 +65,7 @@
 
             @if ($keptFiles > 0)
                 <p class="rr:mt-3 rr:text-sm rr:text-gray-600">
-                    {{ $keptFiles === 1 ? 'The file sent with this submission has been kept. It is added back' : 'The ' . $keptFiles . ' files sent with this submission have been kept. They are added back' }} if you release the submission, and deleted if you delete it.
+                    Files kept with this submission: {{ $keptFiles }}. Releasing it puts them back, and deleting it removes them.
                 </p>
             @endif
 
