@@ -8,6 +8,7 @@ use AltDesign\RiffRaff\Reports\Reporter;
 use AltDesign\RiffRaff\Reports\ReportResult;
 use AltDesign\RiffRaff\Reports\Verdict;
 use AltDesign\RiffRaff\Support\EvaluationRecord;
+use AltDesign\RiffRaff\Support\HeldUploads;
 use AltDesign\RiffRaff\Support\RiffRaff;
 use AltDesign\RiffRaff\Support\SignInRefused;
 use AltDesign\RiffRaff\Support\SubmissionContent;
@@ -90,6 +91,7 @@ class AltSpamController
             'submission' => $submission,
             'form' => Form::find($submission['form_slug']),
             'fields' => $this->humaniseFields($submission['data']),
+            'keptFiles' => count(Arr::flatten((array) ($data['uploads'] ?? []))),
             'raw' => TemplateGuard::breakMustaches(json_encode($submission['data'], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) ?: '{}'),
         ]);
     }
@@ -112,9 +114,19 @@ class AltSpamController
             return redirect(cp_route('riffraff.index'))->with('riffraff_error', 'That form no longer exists, so the submission could not be released.');
         }
 
-        $this->release($form, (array) ($submission['data'] ?? []));
+        $uploads = (array) ($submission['uploads'] ?? []);
+        $missingFields = array_diff(array_keys($uploads), HeldUploads::fieldHandles($form));
 
-        $manager->disk()->delete($path);
+        if ($missingFields !== []) {
+            return redirect(cp_route('riffraff.index'))->with(
+                'riffraff_error',
+                'This submission has a file for a field the form no longer has, so it could not be released. Field: ' . implode(', ', $missingFields) . '.'
+            );
+        }
+
+        $this->release($form, (array) ($submission['data'] ?? []), $uploads);
+
+        $this->discard($manager, $path, $submission);
 
         $report = Reporter::report(
             Verdict::NotSpam,
@@ -132,12 +144,17 @@ class AltSpamController
      * This does not fire FormSubmitted, so the submission is not checked a second time.
      *
      * @param  array<string, mixed>  $data
+     * @param  array<string, array<int, string>>  $uploads
      */
-    private function release(FormContract $form, array $data): void
+    private function release(FormContract $form, array $data, array $uploads): void
     {
-        // Statamic's own markers for a submission in progress or marked as spam, which
-        // are held along with the visitor's answers.
-        $released = (new Submission)->form($form)->data(collect($data)->except(['_partial', '_marked_spam_at']));
+        // Statamic's own markers for a submission in progress or marked as spam, which are
+        // held along with the visitor's answers, and the names of files Statamic has deleted.
+        $released = (new Submission)->form($form)->data(
+            collect($data)->except(['_partial', '_marked_spam_at', ...HeldUploads::fieldHandles($form)])
+        );
+
+        HeldUploads::restore($released, $uploads);
 
         // Statamic 6.44 and later: a submission is saved and its emails sent as it is finalised.
         if (method_exists($released, 'finalize')) {
@@ -177,7 +194,7 @@ class AltSpamController
             $data = YAML::parse((string) $manager->disk()->get($path));
             abort_unless($this->allows('delete', (string) ($data['form_slug'] ?? '')), 403);
 
-            $manager->disk()->delete($path);
+            $this->discard($manager, $path, $data);
         }
 
         return redirect(cp_route('riffraff.index'))->with('riffraff_success', 'Submission deleted.');
@@ -191,11 +208,23 @@ class AltSpamController
             $data = YAML::parse((string) $manager->disk()->get($path));
 
             if ($this->allows('delete', (string) ($data['form_slug'] ?? ''))) {
-                $manager->disk()->delete($path);
+                $this->discard($manager, $path, $data);
             }
         }
 
         return redirect(cp_route('riffraff.index'))->with('riffraff_success', 'All held submissions deleted.');
+    }
+
+    /**
+     * @param  array<string, mixed>  $held
+     */
+    private function discard(Manager $manager, string $path, array $held): void
+    {
+        $manager->disk()->delete($path);
+
+        if (! empty($held['uploads'])) {
+            HeldUploads::delete(basename($path, '.yaml'));
+        }
     }
 
     /**

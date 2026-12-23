@@ -63,6 +63,12 @@
                 @endforeach
             </dl>
 
+            @if ($keptFiles > 0)
+                <p class="rr:mt-3 rr:text-sm rr:text-gray-600">
+                    Files kept with this submission: {{ $keptFiles }}. Releasing it puts them back, and deleting it removes them.
+                </p>
+            @endif
+
             <details class="rr:mt-4">
                 <summary class="rr:cursor-pointer rr:text-xs rr:font-medium rr:text-gray-500 rr:hover:text-gray-700">
                     View raw submission data

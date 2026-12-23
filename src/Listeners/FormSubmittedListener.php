@@ -6,6 +6,7 @@ namespace AltDesign\RiffRaff\Listeners;
 
 use AltDesign\RiffRaff\Support\EvaluationRecord;
 use AltDesign\RiffRaff\Support\FormTiming;
+use AltDesign\RiffRaff\Support\HeldUploads;
 use AltDesign\RiffRaff\Support\RiffRaff;
 use AltDesign\RiffRaff\Support\SignInRefused;
 use AltDesign\RiffRaff\Support\SubmissionContent;
@@ -96,6 +97,7 @@ class FormSubmittedListener
                 'is_spam' => $isSpam,
                 'evaluation_id' => $evaluationId,
                 'flagged_at' => now()->toIso8601String(),
+                'uploads' => HeldUploads::keep($event->submission),
             ]));
 
             return false;
